@@ -605,6 +605,28 @@ def register_routes(app, bot):
         except Exception as e:
             logger.error(f"切换列表循环异常: {type(e).__name__}")
             return _route_error(e)
+
+    @app.route('/api/playlist/single-repeat', methods=['POST'])
+    def toggle_single_repeat():
+        """切换指定频道的单曲循环模式"""
+        data = request.get_json(silent=True) or {}
+        guild_id = data.get('guild_id')
+        channel_id = data.get('channel_id') or _find_channel_for_guild(guild_id)
+
+        if not channel_id:
+            return jsonify({'success': False, 'error': '缺少必要参数'})
+
+        try:
+            enabled = kookvoice.Player(channel_id).repeat_toggle()
+            channel_state = kookvoice.get_state_snapshot(channel_id)
+            return jsonify({
+                'success': True,
+                'enabled': enabled,
+                'playback_modes': _playback_modes_from_state(channel_state),
+            })
+        except Exception as e:
+            logger.error(f"切换单曲循环异常: {type(e).__name__}")
+            return _route_error(e)
     
     @app.route('/api/pause', methods=['POST'])
     def pause_music():

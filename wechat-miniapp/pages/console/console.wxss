@@ -180,7 +180,8 @@
 .expanded-artwork { display: flex; align-items: center; justify-content: center; width: 200px; max-width: 70%; height: 180px; border-radius: 24px; background: linear-gradient(145deg,#6558e8,#806df6); color: #fff; font-size: 76px; box-shadow: 0 18px 45px var(--accent-soft); }
 .expanded-track-copy { width: 100%; min-width: 0; }
 .expanded-song { display: block; font-size: 1.3em; font-weight: 700; overflow-wrap: anywhere; line-height: 1.6; }
-.expanded-controls { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.expanded-controls { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.expanded-controls .repeat-mode-button { flex: 0 0 52px; width: 52px !important; min-width: 52px; font-size: 12px; font-weight: 700; }
 .music-shell .main-play-button { width: 58px !important; height: 58px; flex-basis: 58px; border-radius: 50%; }
 .player-progress { display: flex; align-items: center; width: 100%; gap: 9px; color: var(--muted); font-size: .8em; }
 .progress-track { flex: 1; height: 5px; border-radius: 10px; overflow: hidden; background: var(--bg-soft); }

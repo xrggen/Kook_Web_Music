@@ -8,7 +8,7 @@ const config = require('../../config')
 const USERNAME_KEY = 'gen.kook.console.v1.username'
 const PREFERENCES_KEY = 'gen.kook.console.v1.preferences'
 const names = { join: '加入频道', leave: '离开频道', pause: '暂停', resume: '继续播放', skip: '下一首', stop: '停止播放',
-  clear: '清空队列', remove: '移除歌曲', promote: '设为下一首', repeat: '切换列表循环', add: '添加歌曲', import: '导入歌单' }
+  clear: '清空队列', remove: '移除歌曲', promote: '设为下一首', repeat: '切换列表循环', singleRepeat: '切换单曲循环', add: '添加歌曲', import: '导入歌单' }
 const placeholders = kind => [{ id: '', name: `选择${kind}`, initial: '', icon: '' }]
 function items(rows, kind) {
   return [...placeholders(kind), ...(Array.isArray(rows) ? rows : []).filter(row => row && validId(row.id)).slice(0, 500).map(row => ({
@@ -22,7 +22,7 @@ Page({
     hasTarget: false, targetLabel: '选择播放目标', guildName: '选择 KOOK 服务器', channelName: '选择语音频道',
     connected: false, playbackState: 'idle', stateLabel: '尚未选择频道', currentSong: '未播放', currentArtist: '等待添加歌曲', queue: [],
     positionText: '00:00', durationText: '00:00', progressPercent: 0, isPlaying: false,
-    platformLabels: PLATFORMS.map(row => row.name), platform: 0, keyword: '', playlistId: '', importName: '', songs: [], searchDone: false, repeat: false,
+    platformLabels: PLATFORMS.map(row => row.name), platform: 0, keyword: '', playlistId: '', importName: '', songs: [], searchDone: false, repeat: false, singleRepeat: false,
     libraryFilter: 'all', libraryPlatforms: PLATFORMS.map(row => ({ ...row, connected: false, label: '未读取', accountName: row.fullName })),
     libraryRows: [], libraryCount: 0, librarySummary: '汇总三个平台的歌单与收藏夹', libraryLoaded: false, serviceUrl: config.apiBaseUrl },
   ...management,
@@ -130,7 +130,7 @@ Page({
     this.libraryItems = []; this.libraryLoaded = false; this.clearManagement()
     this.setView({ guilds: placeholders('服务器'), channels: placeholders('语音频道'), guildIndex: 0, channelIndex: 0, tab: 'play', sheet: '', wechatBound: null,
       queue: [], songs: [], connected: false, isPlaying: false, playbackState: 'idle', currentSong: '未播放', currentArtist: '等待添加歌曲', stateLabel: '请选择服务器和频道',
-      repeat: false, platform: 0, keyword: '', playlistId: '', importName: '', searchDone: false, positionText: '00:00', durationText: '00:00', progressPercent: 0,
+      repeat: false, singleRepeat: false, platform: 0, keyword: '', playlistId: '', importName: '', searchDone: false, positionText: '00:00', durationText: '00:00', progressPercent: 0,
       libraryRows: [], libraryCount: 0, libraryLoaded: false, librarySummary: '汇总三个平台的歌单与收藏夹',
       libraryPlatforms: PLATFORMS.map(row => ({ ...row, connected: false, label: '未读取', accountName: row.fullName })), ...extra })
     this.refreshContext()
@@ -212,7 +212,7 @@ Page({
       targetLabel: target ? `${guild.name} · ${channel.name}` : '选择播放目标' })
   },
   clearPlayback() { this.setView({ queue: [], connected: false, isPlaying: false, playbackState: 'idle', currentSong: '未播放', currentArtist: '等待添加歌曲',
-    positionText: '00:00', durationText: '00:00', progressPercent: 0, repeat: false }) },
+    positionText: '00:00', durationText: '00:00', progressPercent: 0, repeat: false, singleRepeat: false }) },
   async loadGuilds({ preserve = null } = {}) {
     this.stateSequence = (this.stateSequence || 0) + 1
     const epoch = this.epoch, response = await this.api.guilds()
@@ -263,7 +263,8 @@ Page({
     this.setView({ connected: Boolean(status), playbackState: status || 'idle', isPlaying: Boolean(current) && status !== 'paused',
       stateLabel: active.edge_stale || playlist.edge_stale ? '执行节点离线，缓存状态不可用于确认操作' : ({ playing: '正在播放', paused: '已暂停', connected: '已加入频道', idle: '频道空闲' })[status] || '未加入频道',
       currentSong: current?.name || '未播放', currentArtist: current?.artist || '等待添加歌曲', queue: rows.filter(row => !row.playing).map((row, index) => ({ ...row, number: String(index + 1).padStart(2, '0') })),
-      repeat: playlist.playback_modes?.playlist_repeat === true, positionText: duration(current?.position), durationText: duration(current?.duration),
+      repeat: playlist.playback_modes?.playlist_repeat === true, singleRepeat: playlist.playback_modes?.single_repeat === true,
+      positionText: duration(current?.position), durationText: duration(current?.duration),
       progressPercent: current?.duration > 0 ? Math.min(100, current.position / current.duration * 100) : 0 })
   },
   refreshState() { return this.run(() => this.readState()) },
@@ -278,7 +279,7 @@ Page({
   },
   action(event) {
     const action = event.currentTarget.dataset.action
-    if (!['join', 'leave', 'pause', 'resume', 'skip', 'stop', 'clear', 'repeat'].includes(action) || this.data.busy) return
+    if (!['join', 'leave', 'pause', 'resume', 'skip', 'stop', 'clear', 'repeat', 'singleRepeat'].includes(action) || this.data.busy) return
     if (['leave', 'stop', 'clear'].includes(action)) { const ctx = this.context(); this.confirm(names[action], `确认对 ${this.data.channelName} 执行“${names[action]}”？`,
       () => { if (JSON.stringify(ctx) === JSON.stringify(this.context())) this.command(action) }) }
     else return this.command(action)

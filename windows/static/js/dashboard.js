@@ -8,6 +8,7 @@ let currentPlatform = 'wy';
 let currentChannels = [];
 let playlistRequestSequence = 0;
 let searchRequestSequence = 0;
+let repeatTogglePending = false;
 let currentPlaybackModes = {
     single_repeat: false,
     playlist_repeat: false,
@@ -319,6 +320,7 @@ function updateTargetUI() {
         'play-btn',
         'pause-btn',
         'skip-btn',
+        'single-repeat-btn',
         'playlist-repeat-btn',
         'stop-btn',
         'refresh-btn',
@@ -483,7 +485,10 @@ function bindEvents() {
         runPlayerAction('/api/skip', '已跳过当前歌曲', event.currentTarget);
     });
     document.getElementById('playlist-repeat-btn').addEventListener('click', event => {
-        togglePlaylistRepeat(event.currentTarget);
+        toggleRepeat(event.currentTarget, 'playlist');
+    });
+    document.getElementById('single-repeat-btn').addEventListener('click', event => {
+        toggleRepeat(event.currentTarget, 'single');
     });
     document.getElementById('stop-btn').addEventListener('click', event => {
         runPlayerAction('/api/stop', '已停止播放', event.currentTarget);
@@ -784,29 +789,34 @@ async function runPlayerAction(endpoint, successMessage, button) {
     }
 }
 
-async function togglePlaylistRepeat(button) {
-    if (!ensureTarget()) {
+async function toggleRepeat(button, mode) {
+    if (repeatTogglePending || !ensureTarget()) {
         return;
     }
 
     const guildId = currentGuildId;
     const channelId = currentChannelId;
+    const single = mode === 'single';
+    repeatTogglePending = true;
+    ++playlistRequestSequence;
     setButtonBusy(button, true, '切换中');
 
     try {
-        const data = await postChannelAction('/api/playlist/repeat', guildId, channelId);
+        const data = await postChannelAction(single ? '/api/playlist/single-repeat' : '/api/playlist/repeat', guildId, channelId);
         if (!data.success) {
-            throw new Error(data.error || '切换列表循环失败');
+            throw new Error(data.error || `切换${single ? '单曲' : '列表'}循环失败`);
         }
-        updatePlaybackModes(data.playback_modes || {
-            playlist_repeat: Boolean(data.enabled)
-        });
+        if (String(channelId) === String(currentChannelId)) {
+            ++playlistRequestSequence;
+            updatePlaybackModes(data.playback_modes || {});
+        }
         showSuccess(data.enabled
-            ? '列表循环已开启，当前歌曲播完后会移至队尾'
-            : '列表循环已关闭');
+            ? single ? '单曲循环已开启，当前歌曲播完后会重新播放' : '列表循环已开启，当前歌曲播完后会移至队尾'
+            : `${single ? '单曲' : '列表'}循环已关闭`);
     } catch (error) {
         showError(error.message);
     } finally {
+        repeatTogglePending = false;
         setButtonBusy(button, false);
         updatePlaybackModes(currentPlaybackModes);
         updateTargetUI();
@@ -896,17 +906,19 @@ function updatePlaybackModes(modes = {}) {
         shuffle: Boolean(modes.shuffle)
     };
 
-    const button = document.getElementById('playlist-repeat-btn');
-    if (!button) {
-        return;
-    }
-
-    const enabled = currentPlaybackModes.playlist_repeat;
-    button.classList.toggle('active', enabled);
-    button.setAttribute('aria-pressed', String(enabled));
-    button.title = enabled ? '关闭列表循环' : '开启列表循环';
-    if (button.dataset.busy !== 'true') {
-        setButtonLabel(button, 'bi-repeat', enabled ? '循环中' : '列表循环');
+    for (const [id, kind, enabled] of [
+        ['single-repeat-btn', '单曲', currentPlaybackModes.single_repeat],
+        ['playlist-repeat-btn', '列表', currentPlaybackModes.playlist_repeat]
+    ]) {
+        const button = document.getElementById(id);
+        if (!button) continue;
+        button.classList.toggle('active', enabled);
+        button.setAttribute('aria-pressed', String(enabled));
+        button.title = enabled ? `关闭${kind}循环` : `开启${kind}循环`;
+        button.setAttribute('aria-label', button.title);
+        if (button.dataset.busy !== 'true') {
+            setButtonLabel(button, 'bi-repeat', enabled ? `${kind}循环中` : `${kind}循环`);
+        }
     }
 }
 

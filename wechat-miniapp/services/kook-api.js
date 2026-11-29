@@ -4,7 +4,7 @@ const config = require('../config')
 const clients = new WeakMap()
 const ACTIONS = Object.freeze({ join: '/api/join', leave: '/api/leave', pause: '/api/pause', resume: '/api/resume',
   skip: '/api/skip', stop: '/api/stop', clear: '/api/clear', remove: '/api/remove', promote: '/api/playlist/promote',
-  repeat: '/api/playlist/repeat', seek: '/api/seek', add: '/api/playlist/add', import: '/api/playlist' })
+  repeat: '/api/playlist/repeat', singleRepeat: '/api/playlist/single-repeat', seek: '/api/seek', add: '/api/playlist/add', import: '/api/playlist' })
 const PLATFORM_PATHS = Object.freeze({ wy: '/api/account', qq: '/api/qq/account', bili: '/api/bili/account' })
 const WECHAT_AUTH = '/api/auth/wechat/'
 const ACCOUNT_ACTIONS = Object.freeze({ profile: ['GET', '/profile'], detail: ['GET', '/detail'], level: ['GET', '/level'], subcount: ['GET', '/subcount'],

@@ -5,7 +5,7 @@ import unittest
 
 from flask import Flask
 
-from cloud.runtime_proxy import RuntimeProxy
+from cloud.runtime_proxy import RuntimeProxy, register_runtime_proxy_routes
 
 
 class FakeHub:
@@ -52,6 +52,21 @@ def invoke_channel_active(hub: FakeHub):
 
 
 class RuntimeProxyTests(unittest.TestCase):
+    def test_single_repeat_route_forwards_channel_context_to_edge(self):
+        hub = FakeHub(connected=True)
+        app = Flask(__name__)
+        register_runtime_proxy_routes(app, RuntimeProxy(hub, FakeAuth()))
+
+        response = app.test_client().post(
+            "/api/playlist/single-repeat",
+            json={"guild_id": "guild-1", "channel_id": "channel-1"},
+        )
+
+        assert response.status_code == 200
+        assert response.get_json()["success"] is True
+        assert hub.calls[0][1] == "playlist.single_repeat"
+        assert hub.calls[0][2]["json"] == {"guild_id": "guild-1", "channel_id": "channel-1"}
+
     def test_connected_channel_active_bypasses_periodic_snapshot(self):
         hub = FakeHub(connected=True)
 

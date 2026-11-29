@@ -5,6 +5,7 @@ import threading
 import unittest
 from pathlib import Path
 from unittest import mock
+from flask import Flask
 
 
 WINDOWS_DIR = Path(__file__).resolve().parents[1]
@@ -14,6 +15,7 @@ if str(WINDOWS_DIR) not in sys.path:
 from kookvoice import kookvoice
 import qq_utils
 import app as windows_app
+import routes as platform_routes
 
 
 class FakePlayHandler:
@@ -171,6 +173,31 @@ class PlaybackStateTests(unittest.TestCase):
         snapshot = kookvoice.get_state_snapshot("repeat-modes")
         self.assertTrue(snapshot["repeat"])
         self.assertFalse(snapshot["playlist_repeat"])
+
+    def test_repeat_api_toggles_current_channel_and_reports_both_modes(self):
+        player = kookvoice.Player("repeat-api", "token")
+        player.add_music("https://example.invalid/song.mp3")
+        app = Flask(__name__)
+        platform_routes.register_routes(app, object())
+        client = app.test_client()
+
+        missing = client.post("/api/playlist/single-repeat", json={})
+        self.assertFalse(missing.json["success"])
+
+        single = client.post("/api/playlist/single-repeat", json={"channel_id": "repeat-api"})
+        self.assertTrue(single.json["success"])
+        self.assertEqual(single.json["playback_modes"]["single_repeat"], True)
+        self.assertEqual(single.json["playback_modes"]["playlist_repeat"], False)
+
+        playlist = client.post("/api/playlist/repeat", json={"channel_id": "repeat-api"})
+        self.assertTrue(playlist.json["success"])
+        self.assertEqual(playlist.json["playback_modes"]["single_repeat"], False)
+        self.assertEqual(playlist.json["playback_modes"]["playlist_repeat"], True)
+
+        off = client.post("/api/playlist/repeat", json={"channel_id": "repeat-api"})
+        self.assertFalse(off.json["enabled"])
+        self.assertFalse(off.json["playback_modes"]["single_repeat"])
+        self.assertFalse(off.json["playback_modes"]["playlist_repeat"])
 
     def test_playlist_repeat_moves_completed_track_to_queue_tail(self):
         state = kookvoice._new_channel_state(

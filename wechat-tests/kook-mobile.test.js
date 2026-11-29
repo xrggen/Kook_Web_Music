@@ -345,6 +345,23 @@ test('search ignores results after the input/context changed and playback progre
   page.setData({ keyword: 'first' }); const searching = page.search(); page.setKeyword(event({}, 'second')); request.resolve({ success: true, songs: [{ id: '1', name: 'old result' }] }); await searching
   assert.equal(page.data.songs.length, 0); await page.readState(); assert.equal(page.data.progressPercent, 20); assert.equal(page.data.isPlaying, false); assert.equal(page.data.positionText, '00:40'); page.onUnload()
 })
+test('player switches between single and playlist repeat using server state', async () => {
+  const { page } = pageFixture(); page.setUser(user('user')); target(page)
+  let modes = { single_repeat: false, playlist_repeat: true }
+  const actions = []
+  page.api = { active: async () => ({ success: true, active: { '200': 'playing' } }),
+    playlist: async () => ({ success: true, playlist: [{ name: '歌曲', playing: true }], playback_modes: modes }),
+    command: async action => { actions.push(action); modes = action === 'singleRepeat'
+      ? { single_repeat: true, playlist_repeat: false } : { single_repeat: false, playlist_repeat: true }; return { success: true } },
+    abortAll() {}, cancelPlatformQr() {} }
+  await page.readState(); assert.equal(page.data.repeat, true); assert.equal(page.data.singleRepeat, false)
+  await page.action(event({ action: 'singleRepeat' }))
+  assert.deepEqual(actions, ['singleRepeat']); assert.equal(page.data.singleRepeat, true); assert.equal(page.data.repeat, false)
+  await page.action(event({ action: 'repeat' }))
+  assert.deepEqual(actions, ['singleRepeat', 'repeat']); assert.equal(page.data.singleRepeat, false); assert.equal(page.data.repeat, true)
+  page.clearPlayback(); assert.equal(page.data.singleRepeat, false); assert.equal(page.data.repeat, false)
+  page.onUnload()
+})
 test('admin account inputs are private and QR image/timers disappear on background', async () => {
   const { page, fixture } = pageFixture(); page.setUser(user()); page.setData({ tab: 'account' }); page.setAccountSecret(event({ field: 'cookie' }, 'private-account-cookie'))
   assert.ok(!JSON.stringify(page.data).includes('private-account-cookie'))
