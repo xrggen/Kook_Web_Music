@@ -132,6 +132,7 @@ POST / PUT / PATCH / DELETE
 - `POST /api/remove`
 - `POST /api/clear`
 - `POST /api/playlist/repeat`
+- `POST /api/playlist/single-repeat`
 - `POST /api/pause`
 - `POST /api/resume`
 - `POST /api/skip`
@@ -139,6 +140,8 @@ POST / PUT / PATCH / DELETE
 - `POST /api/seek`
 
 `/api/playlist/promote` 将等待队列中的指定索引移到下一首，不打断当前歌曲。
+
+两个循环接口分别切换列表循环和单曲循环，开启其中一种会关闭另一种。`GET /api/playlist/current` 的 `playback_modes.playlist_repeat` 与 `playback_modes.single_repeat` 返回当前频道的模式。
 
 普通用户可以调用这些播放 API，但必须处于授权 Scope；管理员不受 playback Scope 限制。
 

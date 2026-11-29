@@ -180,6 +180,11 @@ test('fixed endpoint/action/context boundaries and unknown write results never t
   assert.equal(fixture.pending.length, before + 1)
   assert.equal(new URL(CONFIG.apiBaseUrl).port, '28443'); assert.equal(client.request, undefined)
   assert.equal(ACTIONS.add, '/api/playlist/add')
+  const singleRepeat = client.command('singleRepeat', { guild_id: '100', channel_id: '200' })
+  assert.equal(fixture.pending.at(-1).options.url, CONFIG.apiBaseUrl + '/api/playlist/single-repeat')
+  assert.deepEqual(fixture.pending.at(-1).options.data, { guild_id: '100', channel_id: '200' })
+  complete(fixture.pending.at(-1), { success: true, enabled: true, playback_modes: { single_repeat: true, playlist_repeat: false } })
+  assert.equal((await singleRepeat).playback_modes.single_repeat, true)
 })
 
 test('aborted and overlapping login callbacks cannot revive an old account; duplicate callback is ignored', async () => {

@@ -732,6 +732,8 @@
     font-size: 1.1rem;
 }
 .control-button.mode-toggle.active { color: #9d93ff; background: rgba(116,103,244,.12); }
+.control-button.single-repeat { position: relative; }
+.control-button.single-repeat::after { content: '1'; position: absolute; right: 2px; bottom: 2px; font-size: .55rem; font-weight: 800; line-height: 1; }
 .control-button:disabled { opacity: .38; }
 .player-progress { display: grid; grid-template-columns: 42px minmax(0, 1fr) 42px; align-items: center; gap: 8px; margin-top: 9px; }
 .player-progress > span { color: #7a828e; font-size: .61rem; font-variant-numeric: tabular-nums; }

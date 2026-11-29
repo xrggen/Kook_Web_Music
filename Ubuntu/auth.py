@@ -148,6 +148,7 @@ USER_API_EXACT = {
     "/api/seek",
     "/api/playlist/current",
     "/api/playlist/repeat",
+    "/api/playlist/single-repeat",
     "/api/pause",
     "/api/resume",
     "/api/stop",

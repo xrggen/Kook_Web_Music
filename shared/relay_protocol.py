@@ -30,6 +30,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "playlist.import": ActionSpec("POST", "/api/playlist", 90.0),
     "playlist.current": ActionSpec("GET", "/api/playlist/current", 8.0, "playlist"),
     "playlist.repeat": ActionSpec("POST", "/api/playlist/repeat", 10.0),
+    "playlist.single_repeat": ActionSpec("POST", "/api/playlist/single-repeat", 10.0),
     "playlist.promote": ActionSpec("POST", "/api/playlist/promote", 10.0),
     "playlist.remove": ActionSpec("POST", "/api/remove", 10.0),
     "playlist.clear": ActionSpec("POST", "/api/clear", 10.0),
