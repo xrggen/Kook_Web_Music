@@ -35,6 +35,18 @@ flowchart LR
 - 看门狗在 `windows/run.py` 中用 `sys.executable + edge/run.py` 构造重启命令。冻结后 `sys.executable` 是应用 EXE；必须显式区分脚本和冻结模式，重启后台角色而不是重复打开窗口。PyInstaller 的 [运行时路径](https://pyinstaller.org/en/stable/runtime-information.html) 与 [子进程、重启注意事项](https://pyinstaller.org/en/latest/common-issues-and-pitfalls.html)也要求分别处理资源路径与冻结进程重启。
 - `windows/app.py`、`windows/routes.py`、`windows/run.py` 均在源码目录附近使用日志或心跳文件；`windows/auth.py`、`edge/config_store.py`、`edge/secret_store.py` 默认在平台 `data/` 下写库与本机状态。仅在安装器中更改工作目录不足以解决这些路径。
 
+### 与其他应用的 Node 进程隔离
+
+当前两个音乐 API 都以系统 `node.exe` 启动。项目自己的停止流程保存了子进程句柄，按 PID 停止；端口清理也先核对目标 API 目录，再用 `taskkill /PID`。但其他应用若运行 `taskkill /F /IM node.exe`，Windows 会按映像名选中所有匹配进程，包括本项目的两个 API。[微软 `taskkill` 文档](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/taskkill)。`CREATE_NEW_PROCESS_GROUP` 或 Windows Job Object 能帮助管理本项目自己的子进程，不能阻止有权限的外部进程按映像名或 PID 结束它们；Job Object 不是防误杀的安全边界。[微软 Job Object 文档](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)。
+
+V3 应同时处理三层：
+
+1. 桌面主程序使用独立的 `KookMusic.exe` 映像名，避免其他应用批量结束 `python.exe` 时连带结束 Edge 后台。
+2. 两个音乐 API 使用**经过验证的 KOOK 专用 Node 映像名**，例如 `KookMusicNode.exe`，但仍由当前系统 Node 版本及系统全局 npm 包提供运行能力。优先评估同卷 NTFS 硬链接：它能给同一文件一个不同文件名，且不复制或下载 Node。硬链接必须与系统 Node 在同一卷；系统 Node 升级后需核对链接是否仍指向当前版本并在停机状态刷新。[微软硬链接说明](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions)。实际进程映像名、Node 自身模块解析和跨卷场景尚需隔离环境实测；失败时应明确显示“未启用隔离”，不能悄悄回退并声称已防护。
+3. GUI 监测两个 API 的存活与健康，意外退出后记录原因并按预算重启；端口已有未知进程时提示冲突，不结束对方。恢复机制减少故障时间，无法消除外部持续强杀造成的中断。能修改其他应用时，也应把其 `taskkill /IM node.exe` 改为只结束它自己保存并复核的 PID/进程树。
+
+验收须在隔离的 Windows 测试环境进行：先确认两个 API 的映像名确实不是 `node.exe`，再模拟其他应用结束普通 `node.exe`，检查 KOOK 两个 API、播放、Web、Cloud 连接仍在；补测系统 Node 升级、硬链接不可创建、端口冲突及正常卸载。不要在共用开发主机上直接执行全局 `taskkill /IM node.exe` 作为测试。
+
 ## 建议的 V3 进程与数据布局
 
 ```mermaid
@@ -59,7 +71,7 @@ flowchart TD
 
 | 阶段 | 交付 | 必须验证 |
 | --- | --- | --- |
-| 1. 路径与生命周期 | 统一资源目录、用户数据目录、角色化启动、重启与停止 | CLI 入口仍能运行；GUI/后台互斥；数据目录可写；看门狗只重启后台；端口冲突有明确提示。 |
+| 1. 路径与生命周期 | 统一资源目录、用户数据目录、角色化启动、重启与停止；验证专用 Node 映像名 | CLI 入口仍能运行；GUI/后台互斥；数据目录可写；看门狗只重启后台；端口冲突有明确提示；其他应用按 `node.exe` 批量结束进程不影响两个 API。 |
 | 2. 桌面窗口 | pywebview/WebView2 窗口、启动状态、首次配置入口、错误提示 | 无 CMD 双击启动；登录、静态样式、播放、KOOK `/ping`、Cloud 连接；关闭后无遗留子进程。 |
 | 3. 安装包 | PyInstaller 目录式构建与 Inno Setup 安装脚本 | 全新 Windows 用户环境安装、启动、升级、卸载；缺失 Node/API/FFmpeg/WebView2 时给出准确提示；不覆盖用户数据。 |
 | 4. 发布 | 签名与发布工件、回滚说明、安装验证记录 | 在与开发机不同的干净 Windows 环境验收；扫描工件与拟提交历史，确认不含凭据和运行数据；按项目发布流程清理本会话所属旧包与脚本。 |
