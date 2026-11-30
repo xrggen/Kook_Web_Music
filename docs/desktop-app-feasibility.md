@@ -4,15 +4,15 @@
 
 ## 结论
 
-**可行，建议分阶段交付。** 先用桌面窗口承载现有本地 Web 控制台，以独立后台进程运行现有 Edge 服务，再用目录式 Python 冻结包制作按用户安装的安装包。首版继续使用系统 Node.js、npm 全局音乐 API 包和可配置的 FFmpeg，符合当前运行约定。它能实现“无需打开 CMD 或手动运行 `run.py`”，但安装后仍需检查这些运行前置项。
+**可行，建议分阶段交付。** 用桌面窗口承载现有本地 Web 控制台，以独立后台进程运行 Edge 服务，再用目录式 Python 冻结包制作按用户安装的安装包。结合后续的 [API 组件随应用交付评估](v3-api-integration-assessment.md)，V3 安装版建议内置一份专用 Node 运行时和固定版本的网易云、QQ API；现有 CLI 入口保留系统 Node/npm 兼容。它能实现“无需打开 CMD、手动运行 `run.py` 或全局安装音乐 API 包”。FFmpeg 与 WebView2 的交付方式仍需单独确定。
 
 推荐技术路线是 **pywebview + Windows WebView2、PyInstaller `--onedir`、Inno Setup**。pywebview 提供桌面窗口，PyInstaller 打包 Python 运行时，Inno Setup 负责安装、快捷方式与卸载。[pywebview Windows 安装说明](https://pywebview.flowrl.com/guide/installation.html)、[PyInstaller 使用说明](https://pyinstaller.org/en/latest/usage.html)、[Inno Setup 安装配置](https://jrsoftware.org/inno-setup/documentation/topic_setupsection.htm)。这是设计选择，尚未在本仓库完成兼容性和实机打包验证。
 
 | 能力 | 评估 | 需要完成的工作 |
 | --- | --- | --- |
 | 双击启动桌面窗口 | 可行 | 增加 GUI 启动器，先启动 Edge 后台，健康检查通过后打开本地控制台；关闭时优雅退出。 |
-| 生成 Windows 安装包 | 可行，有前置项 | 冻结 Python 与静态资源，安装器检查 WebView2、Node/npm、两个全局 API 包及 FFmpeg。 |
-| 完全离线、免前置依赖安装 | 本阶段不承诺 | 需确定 Node API 与 FFmpeg 的再分发许可、固定版本及安全更新办法，并改造系统 Node 检查与进程启动。 |
+| 生成 Windows 安装包 | 可行，有前置项 | 冻结 Python 与静态资源，内置经审计的 Node 与两个 API 包；安装器检查 WebView2、FFmpeg。 |
+| 完全离线、免前置依赖安装 | 本阶段不承诺 | 仍需确定 FFmpeg、WebView2 的交付方式及所有内置组件的许可、版本和更新办法。 |
 | 保持现有 Cloud/Edge 协议 | 可行 | 后台继续运行 `edge/run.py` 的业务入口和 Edge Agent，不改 Cloud 协议及 Web 登录流程。 |
 
 ## 当前运行链与约束
@@ -42,10 +42,10 @@ flowchart LR
 V3 应同时处理三层：
 
 1. 桌面主程序使用独立的 `KookMusic.exe` 映像名，避免其他应用批量结束 `python.exe` 时连带结束 Edge 后台。
-2. 两个音乐 API 使用**经过验证的 KOOK 专用 Node 映像名**，例如 `KookMusicNode.exe`，但仍由当前系统 Node 版本及系统全局 npm 包提供运行能力。优先评估同卷 NTFS 硬链接：它能给同一文件一个不同文件名，且不复制或下载 Node。硬链接必须与系统 Node 在同一卷；系统 Node 升级后需核对链接是否仍指向当前版本并在停机状态刷新。[微软硬链接说明](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions)。实际进程映像名、Node 自身模块解析和跨卷场景尚需隔离环境实测；失败时应明确显示“未启用隔离”，不能悄悄回退并声称已防护。
+2. V3 安装版随应用交付一份经版本和完整性校验的 Node 运行时，让两个 API 使用**经过验证的 KOOK 专用映像名**，例如 `KookMusicApi.exe`；运行时不用系统 `node.exe` 和全局 npm 包。保留系统 Node 的 CLI 模式可另行评估同卷 NTFS 硬链接别名：它能给同一文件不同名称且不复制 Node，但需核对升级后的链接与进程映像名。[微软硬链接说明](https://learn.microsoft.com/en-us/windows/win32/fileio/hard-links-and-junctions)。两种模式都须实机验证，失败时不能声称已启用隔离。
 3. GUI 监测两个 API 的存活与健康，意外退出后记录原因并按预算重启；端口已有未知进程时提示冲突，不结束对方。恢复机制减少故障时间，无法消除外部持续强杀造成的中断。能修改其他应用时，也应把其 `taskkill /IM node.exe` 改为只结束它自己保存并复核的 PID/进程树。
 
-验收须在隔离的 Windows 测试环境进行：先确认两个 API 的映像名确实不是 `node.exe`，再模拟其他应用结束普通 `node.exe`，检查 KOOK 两个 API、播放、Web、Cloud 连接仍在；补测系统 Node 升级、硬链接不可创建、端口冲突及正常卸载。不要在共用开发主机上直接执行全局 `taskkill /IM node.exe` 作为测试。
+验收须在隔离的 Windows 测试环境进行：先确认安装版两个 API 的映像名确实不是 `node.exe`，再模拟其他应用结束普通 `node.exe`，检查 KOOK 两个 API、播放、Web、Cloud 连接仍在；补测组件升级、端口冲突及正常卸载。系统 Node 硬链接的失败场景只属于可选 CLI 兼容模式。不要在共用开发主机上直接执行全局 `taskkill /IM node.exe` 作为测试。
 
 ## 建议的 V3 进程与数据布局
 
@@ -56,7 +56,7 @@ flowchart TD
     GUI -->|WebView2 打开 127.0.0.1:18473| Web["现有 Flask 控制台"]
     Backend --> Web
     Backend --> Bot["KOOK Bot / Edge Agent / 播放"]
-    Backend --> APIs["系统 Node 全局音乐 API"]
+    Backend --> APIs["安装包内专用 Node 与网易云/QQ API"]
     Backend --> Data["用户数据：配置、数据库、Cookie、日志"]
     Backend --> Media["系统 FFmpeg"]
 ```
@@ -73,15 +73,15 @@ flowchart TD
 | --- | --- | --- |
 | 1. 路径与生命周期 | 统一资源目录、用户数据目录、角色化启动、重启与停止；验证专用 Node 映像名 | CLI 入口仍能运行；GUI/后台互斥；数据目录可写；看门狗只重启后台；端口冲突有明确提示；其他应用按 `node.exe` 批量结束进程不影响两个 API。 |
 | 2. 桌面窗口 | pywebview/WebView2 窗口、启动状态、首次配置入口、错误提示 | 无 CMD 双击启动；登录、静态样式、播放、KOOK `/ping`、Cloud 连接；关闭后无遗留子进程。 |
-| 3. 安装包 | PyInstaller 目录式构建与 Inno Setup 安装脚本 | 全新 Windows 用户环境安装、启动、升级、卸载；缺失 Node/API/FFmpeg/WebView2 时给出准确提示；不覆盖用户数据。 |
+| 3. 安装包 | PyInstaller 目录式构建、Node/API 组件打包与 Inno Setup 安装脚本 | 全新 Windows 用户环境无系统 Node/npm 也能启动；安装、升级、卸载可验证；缺失 FFmpeg/WebView2 时提示准确；不覆盖用户数据。 |
 | 4. 发布 | 签名与发布工件、回滚说明、安装验证记录 | 在与开发机不同的干净 Windows 环境验收；扫描工件与拟提交历史，确认不含凭据和运行数据；按项目发布流程清理本会话所属旧包与脚本。 |
 
-建议先用目录式冻结包，便于定位 Python 模块、Jinja 模板、CSS/JS 与原生依赖的缺失。`--onefile` 需要额外处理临时解包、启动耗时与自重启，不作为首版门槛。[PyInstaller `--onedir`/`--onefile` 说明](https://pyinstaller.org/en/latest/usage.html)。安装包是否可称为“免配置”取决于系统 Node/npm 包、FFmpeg、WebView2 和 KOOK/Cloud 凭据的取得方式；本评估没有把这些条件当作已解决。
+建议先用目录式冻结包，便于定位 Python 模块、Jinja 模板、CSS/JS 与原生依赖的缺失。`--onefile` 需要额外处理临时解包、启动耗时与自重启，不作为首版门槛。[PyInstaller `--onedir`/`--onefile` 说明](https://pyinstaller.org/en/latest/usage.html)。安装包是否可称为“免配置”取决于 FFmpeg、WebView2 和 KOOK/Cloud 凭据的取得方式；本评估没有把这些条件当作已解决。
 
 ## 安全与发布边界
 
 - 安装工件仅含代码、模板、静态资源和经核准可分发的组件。构建输入使用明确允许清单，排除 `.env`、`Cookie/`、`data/`、日志、私钥、用户配置及构建机缓存；不能直接把工作树整体打包。
-- 首版保持系统 Node/npm，符合现有 `CLAUDE.md` 的依赖来源约定。若未来内置 Node API 或 FFmpeg，先检查其确切版本、传递依赖与许可证，并建立更新机制。FFmpeg 构建许可证依启用组件而异，需按实际二进制核对。[FFmpeg 法律与许可说明](https://ffmpeg.org/legal.html)。
+- V3 安装版计划内置 Node 与两个 API 包，构建依赖仍放在共享 `env`，源码仓库不提交 Node 或 `node_modules`；CLI 模式保留现有 `CLAUDE.md` 的系统 Node/npm 来源约定。发行前检查内置组件的确切版本、传递依赖与许可证并建立更新机制。FFmpeg 构建许可证依启用组件而异，需按实际二进制核对。[FFmpeg 法律与许可说明](https://ffmpeg.org/legal.html)。
 - 冻结包的 `--windowed` 模式不能依赖控制台输出排错；启动失败、后台崩溃、Node API 缺失和 Cloud 断线应在 GUI 中有可理解的状态，并写入受控日志。[PyInstaller 控制台模式说明](https://pyinstaller.org/en/latest/usage.html)。
 - 现有 GitHub CI 仅覆盖代码同步、Python/小程序测试与源码扫描，尚无 Windows 桌面安装验收。增加构建流水线前先在受控本地环境跑通安装、升级、卸载，再扩展 CI。
 
