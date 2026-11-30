@@ -1,6 +1,6 @@
 # kookmusic-v3：Windows Edge 桌面应用与安装包评估
 
-`kookmusic-v3` 从 `main` 提交 `7e19be2` 分出。V3 的目标是一个能直接搜索、登录、管理和播放网易云音乐、QQ 音乐、Bilibili 内容的 Windows Edge 应用，而不是启动器在后台分别调起两套音乐 API 服务。三平台的应用内设计见 [三平台能力内建评估](v3-api-integration-assessment.md)，进程职责见 [V3 三进程架构](v3-process-architecture.md)。Cloud 继续作为服务器端控制面，微信小程序继续由其宿主发布。
+`kookmusic-v3` 从 `main` 提交 `7e19be2` 分出。V3 的目标是一个能直接搜索、登录、管理和播放网易云音乐、QQ 音乐、Bilibili 内容的 Windows Edge 应用，而不是启动器在后台分别调起两套音乐 API 服务。三平台的应用内设计见 [三平台能力内建评估](v3-api-integration-assessment.md)，进程职责见 [V3 三进程架构](v3-process-architecture.md)，窗口信息架构和动效见 [桌面界面规划](v3-windows-edge-ui.md)。Cloud 继续作为服务器端控制面，微信小程序继续由其宿主发布。
 
 ## 结论
 
