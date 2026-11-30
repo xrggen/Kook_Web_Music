@@ -15,6 +15,10 @@
 
 ## 启动 Cloud
 
+V3 多机器人模式需要 Cloud 和 Edge 同时更新。Cloud 管理员登录后进入“机器人与客户端”（`/bots`）生成一次性配对码；Windows Edge 设置页填写 Cloud HTTPS Web 地址和配对码。未预定机器人 ID 时，Cloud 管理员还需批准该设备申请；随后在同页给用户分配机器人权限。Web 和小程序均先选机器人，再选服务器和语音频道。Bot Token 在客户端设置，Cloud 不接收该值。完整行为与验收见 [多机器人设计](v3-cloud-multi-bot.md)。
+
+旧 Relay v1 默认不接入多机器人模式。过渡期仅可由管理员明确设置 `CLOUD_ALLOW_LEGACY_SINGLE_BOT=true`、`CLOUD_LEGACY_BOT_ID`、`CLOUD_LEGACY_AGENT_ID` 固定旧实例；新增机器人前升级旧 Edge。不要把旧单机器人的全局 Scope 授给未来所有机器人。
+
 在服务器以专用服务账号准备仓库和 Python 3.10+。从仓库根目录操作。
 
 ```bash

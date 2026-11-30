@@ -32,7 +32,7 @@ function userRows(rows) {
       loginLabel: row.must_change_password ? '首次／重置密码待修改' : row.last_login_at ? `最近登录 ${new Date(Number(row.last_login_at) * 1000).toLocaleString()}` : '尚未登录' }))
 }
 const methods = {
-  isAdmin() { return this.data.phase === 'console' && this.data.user?.role === 'admin' && !this.data.user.must_change_password },
+  isAdmin() { return this.data.phase === 'console' && Boolean(this.data.user) && (this.data.user.role === 'admin' || this.data.botRole === 'manager') && !this.data.user.must_change_password },
   requireAdmin() { if (this.isAdmin()) return true; this.setView({ error: '此页面仅管理员可用' }); return false },
   clearManagement() {
     this.stopQr(); this.accountSecrets = {}; this.adminSequence = (this.adminSequence || 0) + 1

@@ -208,6 +208,10 @@ POST / PUT / PATCH / DELETE
 
 ## 状态与运维
 
+Cloud V3 使用 `GET /api/bots` 列举当前用户获准的机器人，业务请求统一为 `/api/bots/{bot_id}/` 加原 `/api/` 后缀，例如 `/api/bots/{bot_id}/guilds`、`/api/bots/{bot_id}/pause`。Cloud 的 Session、微信绑定与全局用户管理接口保持原路径。写动作必须携带 `Idempotency-Key` 及机器人列表返回的 `service_generation`、`connection_epoch` 对应请求头 `X-Kook-Service-Generation`、`X-Kook-Connection-Epoch`。连接改变返回 `409 BOT_CONTEXT_CHANGED`，应刷新上下文并确认原操作结果，不能直接重放。
+
+管理员配对、绑定和成员管理接口为 `/api/admin/cloud/pairing-codes`、`/api/admin/cloud/bots/{bot_id}/binding`、`/api/admin/cloud/bots/{bot_id}/members`；公开兑换端点 `/api/edge/pair` 仅接受一次性配对码和设备公开身份，配对凭据只交付该设备一次。后台仍在每个 Bot 路由校验角色、资源归属及 Scope，客户端前缀不代表已授权。
+
 V3 Windows Edge 管理员可使用 `GET` 与 `PATCH /api/admin/edge/local-settings` 读取和修改本地 Bot/媒体配置。写入体支持 `bot_token`、`ALLOWGROUP`、`ALLOWCHANNEL`、`ALLOWUSER`、`BOT_ALLOW_UNRESTRICTED`、`FFMPEG_PATH`、`FFPROBE_PATH`；`bot_token` 留空或省略表示保持原值。响应只含非敏感设置和 `bot_token_configured` 布尔值，不返回 Token。写接口使用现有 Session、管理员权限及 CSRF 校验。保存后的 Bot、白名单和媒体设置需要重启 Edge 生效；Cloud/Agent 设置继续使用 `/api/admin/edge/config` 与 `/api/admin/edge/token`。
 
 以下均为 Admin only：

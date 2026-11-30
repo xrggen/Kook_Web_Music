@@ -21,7 +21,8 @@ const PLATFORM_NAMES = {
     bili: 'B 站'
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    await window.KookBotContext?.ready;
     restorePreferences();
     bindEvents();
     syncPlatformUI();
@@ -41,15 +42,17 @@ function restorePreferences() {
         if (Object.prototype.hasOwnProperty.call(PLATFORM_NAMES, savedPlatform)) {
             currentPlatform = savedPlatform;
         }
-        currentGuildId = localStorage.getItem('currentGuildId');
-        currentGuildName = localStorage.getItem('currentGuildName');
-        currentChannelId = localStorage.getItem('currentChannelId');
+        const storageKey = name => window.KookBotContext?.storageKey(name) || name;
+        currentGuildId = localStorage.getItem(storageKey('currentGuildId'));
+        currentGuildName = localStorage.getItem(storageKey('currentGuildName'));
+        currentChannelId = localStorage.getItem(storageKey('currentChannelId'));
     } catch (error) {
         console.warn('无法恢复控制台偏好:', error);
     }
 }
 
 function persistPreference(key, value) {
+    if (key !== 'currentPlatform') key = window.KookBotContext?.storageKey(key) || key;
     try {
         if (value) {
             localStorage.setItem(key, value);

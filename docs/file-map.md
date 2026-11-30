@@ -10,9 +10,9 @@
 | 页面、样式和前端脚本 | [windows/templates/](../windows/templates/) · [windows/static/](../windows/static/) | `_app_early_ui.html`、`theme-init.js`、`auth-client.js` |
 | 队列、FFmpeg、RTP、KOOK 语音 | [windows/kookvoice/](../windows/kookvoice/) | `kookvoice.py` 管理播放，`requestor.py` 调用语音服务 |
 | 音乐平台、搜索、账号登录 | [windows/](../windows/) · [Ubuntu/](../Ubuntu/) | `utils.py` / `account_api.py`（网易云），`qq_utils.py` / `qq_account_api.py`，`bili_utils.py` / `bili_account_api.py` |
-| Cloud Web、Relay、路由缓存 | [cloud/run.py](../cloud/run.py) · [cloud/app.py](../cloud/app.py) | `relay.py`、`runtime_proxy.py`、`agent_registry.py`。Web 页面和鉴权复用 `windows/` |
+| Cloud Web、Relay、多机器人与路由缓存 | [cloud/run.py](../cloud/run.py) · [cloud/app.py](../cloud/app.py) | `relay.py`、`runtime_proxy.py`、`agent_registry.py`、`bot_registry.py`、`management.py`；[多机器人设计](v3-cloud-multi-bot.md)。Web 页面和鉴权复用 `windows/` |
 | Edge 启动、重连、设置 | [edge/run.py](../edge/run.py) · [edge/agent.py](../edge/agent.py) | `local_control.py` 调用本地 Web API，`management.py` 提供管理入口，`templates/` 提供 Edge 设置页 |
-| V3 Windows 窗口与本地配置 | [desktop/client.py](../desktop/client.py) · [edge/local_settings.py](../edge/local_settings.py) | [首轮客户端说明](../desktop/README.md)、`edge/templates/settings.html`、`edge/static/edge-settings.js`、`windows/static/css/desktop-v3.css` |
+| V3 Windows 绿色版与本地配置 | [desktop/client.py](../desktop/client.py) · [edge/local_settings.py](../edge/local_settings.py) | [测试说明](portable-testing.md)、`desktop/portable.spec`、`scripts/build-portable.ps1`、`edge/identity.py`、`edge/templates/settings.html`、`edge/static/edge-settings.js` |
 | Cloud / Edge 协议 | [shared/relay_protocol.py](../shared/relay_protocol.py) | 消息封装、业务动作白名单、超时与校验 |
 | 微信小程序 | [wechat-miniapp/](../wechat-miniapp/) | `tool.json` 描述宿主入口，`pages/console/` 为原生页面，`services/` 处理请求与管理，`utils/` 处理映射与布局 |
 | 回归测试 | [windows/tests/](../windows/tests/) · [Ubuntu/tests/](../Ubuntu/tests/) · [cloud/tests/](../cloud/tests/) · [edge/tests/](../edge/tests/) · [wechat-tests/](../wechat-tests/) | 测试播放、鉴权、Relay、启动、微信客户端 |

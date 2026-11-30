@@ -1,5 +1,7 @@
 # Web 控制面鉴权
 
+V3 Cloud 的机器人业务另有 `bot_id` 授权边界：普通用户通过 Bot 成员关系获得查看、播放或机器人管理权限，再受该 Bot 的服务器/频道 Scope 约束。机器人管理权限允许访问所选机器人的音乐账号及诊断，Cloud 用户、配对和跨 Bot 管理仍要求全局管理员。机器人选择不保存在共享 Session 中，每次业务请求显式带目标；详细契约见 [多机器人设计](v3-cloud-multi-bot.md)。下文的单机管理员/用户模型继续用于本地 Edge。
+
 本项目的 Web 登录与 KOOK Bot Token、音乐平台 Cookie/Credential 相互独立。控制面采用本地账号 + SQLite + 服务端 Session，负责回答三件事：谁能进入 Web、能执行哪些能力、能控制哪些 KOOK 资源。
 
 实现位于 `windows/auth.py` 与 `Ubuntu/auth.py`，两端保持字节一致。`api.py` 在现有业务路由注册后调用 `register_auth(app)`，通过统一 `before_request` / `after_request` Middleware 覆盖页面与 API，而不是在每个播放函数上重复实现鉴权。

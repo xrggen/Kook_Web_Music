@@ -4,13 +4,14 @@ import os
 import sqlite3
 import threading
 import time
+import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 DEFAULT_PORT_START = 28470
 DEFAULT_PORT_END = 28479
-DEFAULT_PATH = "/edge/v1/connect"
+DEFAULT_PATH = "/edge/v2/connect"
 
 
 def _bool(value: str | bool | None, default: bool = False) -> bool:
@@ -32,6 +33,7 @@ class EdgeRelayConfig:
     agent_id: str
     agent_name: str
     preferred_port: int | None = None
+    cloud_origin: str = ""
 
     def ports(self) -> list[int]:
         ports = list(range(self.port_start, self.port_end + 1))
@@ -55,7 +57,6 @@ class EdgeConfigStore:
     def __init__(self, platform_dir: Path):
         self.platform_dir = Path(platform_dir).resolve()
         self.data_dir = self.platform_dir / "data"
-        self.data_dir.mkdir(parents=True, exist_ok=True)
         configured = os.environ.get("EDGE_CONFIG_DATABASE_PATH", "").strip()
         if configured:
             path = Path(configured).expanduser()
@@ -64,6 +65,8 @@ class EdgeConfigStore:
             self.path = path.resolve()
         else:
             self.path = (self.data_dir / "edge_config.db").resolve()
+        self.data_dir = self.path.parent
+        self.data_dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
         self._init()
 
@@ -92,6 +95,9 @@ class EdgeConfigStore:
                     updated_at INTEGER NOT NULL
                 );
             """)
+            columns = {item[1] for item in db.execute("PRAGMA table_info(edge_settings)").fetchall()}
+            if "cloud_origin" not in columns:
+                db.execute("ALTER TABLE edge_settings ADD COLUMN cloud_origin TEXT NOT NULL DEFAULT ''")
             row = db.execute("SELECT 1 FROM edge_settings WHERE id=1").fetchone()
             if row is None:
                 cfg = self._bootstrap_from_env()
@@ -129,13 +135,13 @@ class EdgeConfigStore:
         port_start = int(start or DEFAULT_PORT_START)
         port_end = int(end or DEFAULT_PORT_END)
         return self._validated(
-            enabled=_bool(os.environ.get("EDGE_RELAY_ENABLED", "true"), True),
+            enabled=_bool(os.environ.get("EDGE_RELAY_ENABLED"), bool(os.environ.get("EDGE_RELAY_HOST"))),
             host=host,
             port_start=port_start,
             port_end=port_end,
             path=path,
             tls_verify=_bool(os.environ.get("EDGE_RELAY_TLS_VERIFY", "true"), True),
-            agent_id=os.environ.get("EDGE_AGENT_ID", "edge-main").strip() or "edge-main",
+            agent_id=os.environ.get("EDGE_AGENT_ID", "").strip() or "edge-" + uuid.uuid4().hex,
             agent_name=os.environ.get("EDGE_AGENT_NAME", "Primary Edge").strip() or "Primary Edge",
             preferred_port=None,
         )
@@ -169,6 +175,7 @@ class EdgeConfigStore:
             tls_verify=bool(values["tls_verify"]),
             agent_id=agent_id, agent_name=agent_name,
             preferred_port=preferred,
+            cloud_origin=str(values.get("cloud_origin") or ""),
         )
 
     def get(self) -> EdgeRelayConfig:
@@ -179,6 +186,7 @@ class EdgeConfigStore:
             port_start=row["port_start"], port_end=row["port_end"], path=row["path"],
             tls_verify=bool(row["tls_verify"]), agent_id=row["agent_id"],
             agent_name=row["agent_name"], preferred_port=row["preferred_port"],
+            cloud_origin=row["cloud_origin"],
         )
 
     def update(self, payload: dict) -> EdgeRelayConfig:
@@ -193,17 +201,18 @@ class EdgeConfigStore:
             "agent_id": payload.get("agent_id", current.agent_id),
             "agent_name": payload.get("agent_name", current.agent_name),
             "preferred_port": current.preferred_port,
+            "cloud_origin": payload.get("cloud_origin", current.cloud_origin),
         }
         cfg = self._validated(**values)
         with self._lock, self._connect() as db:
             db.execute(
                 """UPDATE edge_settings SET enabled=?,host=?,port_start=?,port_end=?,
-                   path=?,tls_verify=?,agent_id=?,agent_name=?,preferred_port=?,updated_at=?
+                   path=?,tls_verify=?,agent_id=?,agent_name=?,preferred_port=?,updated_at=?,cloud_origin=?
                    WHERE id=1""",
                 (
                     1 if cfg.enabled else 0, cfg.host, cfg.port_start, cfg.port_end,
                     cfg.path, 1 if cfg.tls_verify else 0, cfg.agent_id, cfg.agent_name,
-                    cfg.preferred_port, int(time.time())
+                    cfg.preferred_port, int(time.time()), cfg.cloud_origin
                 ),
             )
         return cfg

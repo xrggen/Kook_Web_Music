@@ -17,9 +17,11 @@ function error(message, code) { return Object.assign(new Error(message), { code 
 
 function createKookClient(wxApi) {
   let sessionCookie = '', csrf = '', user = null, generation = 0
+  let botMode = false, selectedBot = '', botRows = []
+  let observedBotProtocol = false
   const active = new Set(), qrSessions = new Map()
   let qrGeneration = 0
-  function clear() { sessionCookie = ''; csrf = ''; user = null; qrSessions.clear() }
+  function clear() { sessionCookie = ''; csrf = ''; user = null; qrSessions.clear(); botMode = false; selectedBot = ''; botRows = [] }
   function captureCookies(result) {
     const headers = result.header || {}
     const raw = Object.entries(headers).find(([name]) => name.toLowerCase() === 'set-cookie')?.[1] || ''
@@ -36,11 +38,22 @@ function createKookClient(wxApi) {
   function request(path, { method = 'GET', data, publicLogin = false, platformResponse = false, acceptedCodes = [200], neteaseStatus = false, debugResponse = false } = {}) {
     if (!path.startsWith('/') || path.startsWith('//') || /[\r\n]/.test(path)) return Promise.reject(error('无效请求路径', 'BAD_REQUEST'))
     const wechatAuth = path.startsWith(WECHAT_AUTH)
+    const runtime = path.startsWith('/api/') && !path.startsWith('/api/auth/') && !path.startsWith('/api/admin/') && path !== '/api/bots'
+    if (botMode && runtime) {
+      if (!selectedBot) return Promise.reject(error('请先选择要控制的机器人', 'BOT_SELECTION_REQUIRED'))
+      path = `/api/bots/${encodeURIComponent(selectedBot)}` + path.slice(4)
+    }
     const epoch = generation
     return new Promise((resolve, reject) => {
       let task, done = false
       const finish = (fn, value) => { if (done) return; done = true; active.delete(task); fn(value) }
       const header = { 'content-type': 'application/json', Accept: 'application/json', 'X-Client-Class': 'wechat' }
+      if (botMode && runtime && method !== 'GET') {
+        header['Idempotency-Key'] = `wx-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${generation}`
+        const bot = botRows.find(row => row.bot_id === selectedBot)
+        if (bot?.service_generation) header['X-Kook-Service-Generation'] = bot.service_generation
+        if (bot?.connection_epoch) header['X-Kook-Connection-Epoch'] = bot.connection_epoch
+      }
       if (!publicLogin && sessionCookie && csrf) {
         header.Cookie = `kook_session=${sessionCookie}; kook_csrf=${csrf}`
         if (method !== 'GET') header['X-CSRF-Token'] = csrf
@@ -80,7 +93,12 @@ function createKookClient(wxApi) {
                   '微信操作未确认，请稍后查看绑定状态或使用账号密码登录'
                 finish(reject, error(message, publicLogin && code === 'PASSWORD_REQUIRED' ? 'WECHAT_LOGIN_UNAVAILABLE' : code)); return
               }
-              finish(reject, error(String(body.error || body.message || '操作失败，请刷新状态确认').slice(0, 200), code)); return
+              const failure = error(String(body.error || body.message || '操作失败，请刷新状态确认').slice(0, 200), code)
+              failure.httpStatus = result.statusCode
+              if (body.code === 'BOT_CONTEXT_CHANGED' && botMode) {
+                client.discoverBots().then(() => finish(reject, failure), () => finish(reject, failure)); return
+              }
+              finish(reject, failure); return
             }
             try { captureCookies(result) } catch (failure) { clear(); finish(reject, failure); return }
             finish(resolve, body)
@@ -124,10 +142,15 @@ function createKookClient(wxApi) {
   }
   function context(value) {
     if (!validId(value?.guild_id) || !validId(value?.channel_id)) throw error('请先选择有效服务器和语音频道', 'CONTEXT_REQUIRED')
+    if (botMode && value.bot_id !== selectedBot) throw error('机器人目标已改变，请刷新后操作', 'CONTEXT_REQUIRED')
     return { guild_id: value.guild_id, channel_id: value.channel_id }
   }
   function admin(operation) {
     return user?.role === 'admin' && !user.must_change_password ? operation() : Promise.reject(error('此功能仅管理员可用', 'FORBIDDEN'))
+  }
+  function botAdmin(operation) {
+    const manager = botMode && botRows.some(row => row.bot_id === selectedBot && row.role === 'manager')
+    return user && !user.must_change_password && (user.role === 'admin' || manager) ? operation() : Promise.reject(error('需要当前机器人的管理权限', 'FORBIDDEN'))
   }
   function accountRequest(platform, action, data = {}) {
     const spec = ACCOUNT_ACTIONS[action]
@@ -144,6 +167,27 @@ function createKookClient(wxApi) {
       platformResponse: true, acceptedCodes: action === 'cellphone' ? [200, 803] : [200] })
   }
   const client = {
+    async discoverBots() {
+      try {
+        const response = await request('/api/bots')
+        if (!Array.isArray(response.bots)) throw error('机器人列表无效，请更新后端', 'BACKEND_UPDATE_REQUIRED')
+        botRows = response.bots.filter(row => validId(row.bot_id)).map(row => ({ ...row, bot_id: row.bot_id }))
+        botMode = true; observedBotProtocol = true
+        if (!botRows.some(row => row.bot_id === selectedBot)) selectedBot = !selectedBot && botRows.length === 1 ? botRows[0].bot_id : ''
+        return { enabled: true, bots: botRows, selected: selectedBot }
+      } catch (failure) {
+        if (failure.httpStatus !== 404) throw failure
+        if (observedBotProtocol) throw error('多机器人后端不可用，请更新后端后重试', 'BACKEND_UPDATE_REQUIRED')
+        botMode = false; selectedBot = ''; botRows = []
+        return { enabled: false, bots: [], selected: '' }
+      }
+    },
+    selectBot(id) {
+      if (!botMode || !botRows.some(row => row.bot_id === id)) throw error('无权选择此机器人', 'FORBIDDEN')
+      client.abortAll(); selectedBot = id
+    },
+    botId: () => selectedBot,
+    botMode: () => botMode,
     hasSession: () => Boolean(sessionCookie && csrf && user),
     forgetSession() { client.abortAll(); clear() },
     async login(username, password) { client.abortAll(); clear(); return acceptLogin(await request('/login', { method: 'POST', publicLogin: true, data: { username, password } })) },
@@ -176,8 +220,8 @@ function createKookClient(wxApi) {
       const query = platform === 'wy' ? `?uid=${encodeURIComponent(uid)}&limit=100` : '?limit=100'
       return request(PLATFORM_PATHS[platform] + '/playlists' + query, { platformResponse: true })
     },
-    account(platform, action, data) { return admin(() => accountRequest(platform, action, data)) },
-    createPlatformQr(platform) { return admin(async () => {
+    account(platform, action, data) { return botAdmin(() => accountRequest(platform, action, data)) },
+    createPlatformQr(platform) { return botAdmin(async () => {
       if (!PLATFORM_PATHS[platform]) throw error('不支持的音乐平台', 'BAD_REQUEST')
       const epoch = generation, qrEpoch = ++qrGeneration
       qrSessions.delete(platform)
@@ -197,7 +241,7 @@ function createKookClient(wxApi) {
       // QR login parameters stay in this closure; only the intended display image is public.
       return { image: String(platform === 'wy' ? body.data?.qrimg || '' : body.qrcode || '') }
     }) },
-    checkPlatformQr(platform) { return admin(async () => {
+    checkPlatformQr(platform) { return botAdmin(async () => {
       const fields = qrSessions.get(platform)
       if (!fields) throw error('请重新生成二维码', 'BAD_QR')
       const body = await request(PLATFORM_PATHS[platform] + '/qr/check', { method: 'POST', data: fields,
@@ -222,10 +266,10 @@ function createKookClient(wxApi) {
       request(`/api/admin/users/${Number(id)}`, { method: 'DELETE' }) : Promise.reject(error('无效用户', 'BAD_REQUEST'))) },
     resetUserPassword(id) { return admin(() => Number.isSafeInteger(Number(id)) && Number(id) > 0 ?
       request(`/api/admin/users/${Number(id)}/reset-password`, { method: 'POST', data: {} }) : Promise.reject(error('无效用户', 'BAD_REQUEST'))) },
-    runtimeStatus() { return admin(() => request('/api/debug', { debugResponse: true })) },
-    systemStatus() { return admin(() => request('/api/system/status')) },
-    logs(type = 'app') { return admin(() => ['app', 'debug'].includes(type) ? request(`/api/logs?type=${type}&lines=200`) : Promise.reject(error('无效日志类型', 'BAD_REQUEST'))) },
-    clearLogs(type = 'app') { return admin(() => ['app', 'debug'].includes(type) ? request('/api/logs/clear', { method: 'POST', data: { type } }) : Promise.reject(error('无效日志类型', 'BAD_REQUEST'))) },
+    runtimeStatus() { return botAdmin(() => request('/api/debug', { debugResponse: true })) },
+    systemStatus() { return botAdmin(() => request('/api/system/status')) },
+    logs(type = 'app') { return botAdmin(() => ['app', 'debug'].includes(type) ? request(`/api/logs?type=${type}&lines=200`) : Promise.reject(error('无效日志类型', 'BAD_REQUEST'))) },
+    clearLogs(type = 'app') { return botAdmin(() => ['app', 'debug'].includes(type) ? request('/api/logs/clear', { method: 'POST', data: { type } }) : Promise.reject(error('无效日志类型', 'BAD_REQUEST'))) },
     command(action, value, fields = {}) {
       if (!ACTIONS[action]) return Promise.reject(error('不支持此操作', 'BAD_REQUEST'))
       let ctx

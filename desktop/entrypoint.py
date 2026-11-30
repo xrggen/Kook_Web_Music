@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import sys
+from pathlib import Path
+
+
+for _stream_name in ("stdout", "stderr"):
+    if getattr(sys, _stream_name, None) is None:
+        setattr(sys, _stream_name, open(os.devnull, "w", encoding="utf-8"))
+
+_SOURCE_ROOT = Path(__file__).resolve().parents[1]
+if str(_SOURCE_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SOURCE_ROOT))
+
+
+def _self_check() -> int:
+    resource_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
+    required = (
+        resource_root / "windows" / "templates" / "login.html",
+        resource_root / "windows" / "templates" / "dashboard.html",
+        resource_root / "windows" / "static" / "css" / "app.css",
+        resource_root / "windows" / "static" / "vendor" / "bootstrap-5.3.0" / "bootstrap.min.css",
+        resource_root / "windows" / "static" / "vendor" / "bootstrap-icons-1.10.0" / "bootstrap-icons.css",
+        resource_root / "windows" / "static" / "vendor" / "bootstrap-icons-1.10.0" / "fonts" / "bootstrap-icons.woff2",
+        resource_root / "windows" / "static" / "vendor" / "bootstrap-5.3.0" / "LICENSE",
+        resource_root / "windows" / "static" / "vendor" / "bootstrap-icons-1.10.0" / "LICENSE.md",
+        resource_root / "LICENSE",
+        resource_root / "edge" / "templates" / "settings.html",
+        resource_root / "edge" / "static" / "edge-settings.js",
+    )
+    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "tkinter")
+    missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]
+    for module in modules:
+        try:
+            importlib.import_module(module)
+        except Exception:
+            missing.append(f"python:{module}")
+    try:
+        import tkinter
+        import tkinter.simpledialog  # noqa: F401
+
+        probe = tkinter.Tk()
+        probe.withdraw()
+        probe.destroy()
+    except Exception:
+        missing.append("python:tkinter-runtime")
+    print(json.dumps({"ok": not missing, "missing": missing}, ensure_ascii=True))
+    return 0 if not missing else 2
+
+
+def main() -> int:
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        from desktop.system_tls import install
+
+        install()
+    if "--self-check" in sys.argv[1:]:
+        return _self_check()
+    from desktop.client import main as client_main
+
+    return client_main()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

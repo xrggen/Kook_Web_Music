@@ -62,6 +62,9 @@ ffmpeg.bac/
 !**/Cookie/README.md
 
 # Runtime artifacts
+dist/
+build/
+releases/
 .heartbeat
 .bot_heartbeat
 .web_heartbeat

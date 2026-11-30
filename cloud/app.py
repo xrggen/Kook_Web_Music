@@ -17,6 +17,8 @@ import auth as control_auth
 
 from .relay import RelayHub
 from .runtime_proxy import RuntimeProxy, register_runtime_proxy_routes
+from .management import register_management
+from . import bot_registry
 
 
 def create_app(hub: RelayHub) -> Flask:
@@ -59,6 +61,10 @@ def create_app(hub: RelayHub) -> Flask:
     def monitor():
         return render_template("status.html")
 
+    @app.get("/bots")
+    def bots_page():
+        return render_template("bots.html")
+
     @app.get("/healthz")
     def healthz():
         agents = hub.status()
@@ -87,6 +93,12 @@ def create_app(hub: RelayHub) -> Flask:
         })
 
     proxy = RuntimeProxy(hub, control_auth)
+    register_management(app,hub,control_auth)
     register_runtime_proxy_routes(app, proxy)
     control_auth.register_auth(app)
+    if os.environ.get("CLOUD_ALLOW_LEGACY_SINGLE_BOT","").lower()=="true":
+        legacy=os.environ.get("CLOUD_LEGACY_BOT_ID","").strip()
+        if legacy:
+            bot_registry.configure_legacy_binding(legacy,os.environ.get("CLOUD_LEGACY_AGENT_ID","edge-main"))
+            bot_registry.migrate_legacy_scopes(legacy)
     return app

@@ -33,6 +33,11 @@
   <block wx:else>
     <scroll-view scroll-y="{{!sheet}}" class="main-scroll">
       <view class="app-stage {{tab === 'play' && hasTarget ? 'with-player' : ''}}">
+        <view wx:if="{{botMode}}" class="surface-panel" style="padding:12px;margin-bottom:12px;">
+          <text class="muted small-copy">控制机器人</text>
+          <picker range="{{bots}}" range-key="name" bindchange="chooseBot" disabled="{{busy || !bots.length}}"><view class="track-title" style="padding:8px 0;">{{botName}} ⌄</view></picker>
+          <text class="muted small-copy">{{botId || '暂无目标，机器人由 Cloud 管理员授权'}}</text>
+        </view>
         <block wx:if="{{tab === 'play'}}">
           <view class="context-cluster">
             <button class="context-selector" data-sheet="guilds" bindtap="openSheet" disabled="{{busy}}"><view class="context-icon"><image class="ui-icon" src="../../assets/ui/{{resolvedTheme}}/accent/server.png" mode="aspectFit" aria-hidden="true"/></view><view class="context-copy"><text class="eyebrow">服务器</text><text class="context-name">{{guildName}}</text></view><text class="chevron">⌄</text></button>
@@ -56,7 +61,7 @@
         <block wx:elif="{{tab === 'library'}}">
           <view class="page-heading"><view><text class="eyebrow">YOUR MUSIC</text><text class="page-title">音乐库</text><text class="muted page-copy">网易云、QQ 音乐与 Bilibili 收藏夹，一个入口。</text></view><button class="icon-button" bindtap="refreshLibrary" loading="{{busy}}" disabled="{{busy}}" aria-label="刷新音乐库">↻</button></view>
           <view class="library-platform-grid"><view wx:for="{{libraryPlatforms}}" wx:key="id" class="library-platform-card"><text class="platform-dot {{item.tone}}">{{item.symbol}}</text><view class="heading-copy"><text class="track-title">{{item.accountName}}</text><text class="muted small-copy">{{item.fullName}}</text><text wx:if="{{item.error}}" class="error-copy">{{item.error}}</text></view><text class="status-pill {{item.connected ? 'ok' : ''}}">{{item.label}}</text></view></view>
-          <view class="surface-panel library-panel"><view class="section-heading"><view><text class="eyebrow">COLLECTIONS</text><text class="section-title">歌单与收藏夹</text></view><button wx:if="{{user.role === 'admin'}}" class="subtle-button" data-tab="account" bindtap="chooseTab" disabled="{{busy}}">管理账号</button></view><text class="muted small-copy">{{librarySummary}}</text>
+          <view class="surface-panel library-panel"><view class="section-heading"><view><text class="eyebrow">COLLECTIONS</text><text class="section-title">歌单与收藏夹</text></view><button wx:if="{{user.role === 'admin' || botRole === 'manager'}}" class="subtle-button" data-tab="account" bindtap="chooseTab" disabled="{{busy}}">管理账号</button></view><text class="muted small-copy">{{librarySummary}}</text>
             <scroll-view scroll-x class="horizontal-options"><view class="library-filter"><button wx:for="{{['all','wy','qq','bili']}}" wx:key="*this" class="chip {{libraryFilter === item ? 'selected' : ''}}" data-platform="{{item}}" bindtap="chooseLibraryFilter">{{item === 'all' ? '全部' : item === 'wy' ? '网易云' : item === 'qq' ? 'QQ 音乐' : 'Bilibili'}}</button></view></scroll-view>
             <text class="muted small-copy collection-count">{{libraryCount}} 个收藏</text>
             <view wx:if="{{!libraryCount}}" class="library-empty"><text class="empty-state-icon">♫</text><text class="empty-title">{{busy ? '正在读取音乐库' : '音乐库为空'}}</text><text class="muted empty-copy">{{busy ? '同时检查三个平台的连接状态与歌单。' : user.role === 'admin' ? '连接音乐账号后，歌单和收藏夹会汇总到这里。' : '请联系管理员连接音乐平台，或调整当前筛选。'}}</text></view>
@@ -64,7 +69,7 @@
           </view>
         </block>
 
-        <block wx:elif="{{tab === 'account' && user.role === 'admin'}}">
+        <block wx:elif="{{tab === 'account' && (user.role === 'admin' || botRole === 'manager')}}">
           <view class="page-heading"><view><text class="eyebrow">MUSIC ACCOUNTS</text><text class="page-title">音乐账号</text><text class="muted page-copy">管理服务端的音乐平台登录状态。</text></view><button class="icon-button" bindtap="refreshAccount" loading="{{busy}}" disabled="{{busy}}" aria-label="刷新音乐账号">↻</button></view>
           <view class="platform-selector account-platform-switch"><button wx:for="{{platforms}}" wx:key="id" class="platform-option {{accountPlatform === index ? 'selected' : ''}}" data-index="{{index}}" bindtap="chooseAccountPlatform" disabled="{{busy}}"><text class="platform-dot {{item.tone}}">{{item.symbol}}</text>{{item.name}}</button></view>
           <view wx:if="{{accountState !== 'ready'}}" class="surface-panel"><text class="section-title">{{accountState === 'error' ? '音乐账号状态暂未确认' : '正在读取音乐账号状态'}}</text><text class="muted page-copy">{{accountState === 'error' ? accountError : '请稍候，正在检查服务端的音乐平台登录状态。'}}</text><text wx:if="{{accountState === 'error'}}" class="muted small-copy">读取失败不代表账号已退出，请刷新后确认。</text><button wx:if="{{accountState === 'error'}}" class="subtle-button full-button" bindtap="refreshAccount" disabled="{{busy}}">重新读取状态</button></view>
@@ -80,7 +85,7 @@
           </view>
         </block>
 
-        <block wx:elif="{{tab === 'status' && user.role === 'admin'}}">
+        <block wx:elif="{{tab === 'status' && (user.role === 'admin' || botRole === 'manager')}}">
           <view class="page-heading"><view><text class="eyebrow">RUNTIME HEALTH</text><text class="page-title">系统状态</text><text class="muted page-copy">Bot、Gateway、媒体依赖与运行信息。</text></view><button class="icon-button" bindtap="refreshRuntime" loading="{{busy}}" disabled="{{busy}}" aria-label="刷新系统状态">↻</button></view>
           <view class="surface-panel health-hero"><view class="health-orb {{runtime ? runtime.tone : ''}}">●</view><view class="heading-copy"><text class="section-title">{{runtime ? runtime.title : busy ? '正在读取运行状态' : '尚未读取运行状态'}}</text><text class="muted page-copy">{{runtime ? runtime.copy : '点击刷新获取音乐执行节点的健康状态。'}}</text><text wx:if="{{runtime}}" class="muted small-copy">最近刷新 {{runtime.refreshedAt}}</text></view></view>
           <view wx:if="{{runtime}}" class="metric-grid health-metric-grid"><view wx:for="{{runtime.metrics}}" wx:key="label" class="surface-panel metric-card"><text class="muted small-copy">{{item.label}}</text><text class="metric-value">{{item.value}}</text></view></view>
@@ -95,7 +100,7 @@
           <view class="surface-panel"><text class="section-title">用户列表 · {{userCount}}</text><text wx:if="{{!userCount}}" class="muted list-empty">{{busy ? '正在读取用户' : '暂无用户数据'}}</text><view wx:for="{{users}}" wx:key="id" class="iam-user-row"><view class="section-heading"><view class="heading-copy"><text class="track-title">{{item.username}}</text><text class="muted small-copy">{{item.loginLabel}}</text></view><switch checked="{{item.enabled}}" data-id="{{item.id}}" data-field="enabled" bindchange="editUser" disabled="{{busy}}" color="#6758e7" aria-label="启用{{item.username}}"/></view><picker range="{{roles}}" value="{{item.roleIndex}}" data-id="{{item.id}}" data-field="role" bindchange="editUser" disabled="{{busy}}"><view class="field-picker">{{roles[item.roleIndex]}} ⌄</view></picker><input wx:if="{{item.role === 'user'}}" class="field-input" value="{{item.scopes}}" maxlength="4096" data-id="{{item.id}}" data-field="scopes" bindinput="editUser" placeholder="播放范围" disabled="{{busy}}" bindfocus="keyboardFocus" bindblur="keyboardBlur" bindkeyboardheightchange="keyboardHeight" adjust-position/><view class="row-actions"><button class="subtle-button" data-id="{{item.id}}" data-action="save" bindtap="userAction" disabled="{{busy}}">保存</button><button class="subtle-button" data-id="{{item.id}}" data-action="reset" bindtap="userAction" disabled="{{busy}}">重置密码</button><button class="danger-button" data-id="{{item.id}}" data-action="remove" bindtap="userAction" disabled="{{busy}}">删除</button></view></view></view>
         </block>
 
-        <block wx:elif="{{tab === 'settings' && user.role === 'admin'}}">
+        <block wx:elif="{{tab === 'settings' && (user.role === 'admin' || botRole === 'manager')}}">
           <view class="page-heading"><view><text class="eyebrow">PREFERENCES</text><text class="page-title">设置</text><text class="muted page-copy">当前小程序的界面偏好。</text></view></view>
           <view class="surface-panel"><text class="section-title">界面体验</text><view class="setting-row"><text class="track-title">主题模式</text><text class="muted page-copy">默认浅色，也可固定深色或跟随系统外观。</text><view class="theme-choice-group"><button wx:for="{{['light','dark','system']}}" wx:key="*this" class="chip {{themeMode === item ? 'selected' : ''}}" data-theme="{{item}}" bindtap="chooseTheme">{{item === 'light' ? '浅色' : item === 'dark' ? '深色' : '跟随系统'}}</button></view></view><view class="setting-row setting-switch"><view class="heading-copy"><text class="track-title">紧凑布局</text><text class="muted small-copy">减少面板与列表间距。</text></view><switch checked="{{compact}}" data-field="compact" bindchange="setPreference" color="#6758e7"/></view><view class="setting-row setting-switch"><view class="heading-copy"><text class="track-title">减少动画</text><text class="muted small-copy">减少过渡和位移动效。</text></view><switch checked="{{reducedMotion}}" data-field="reducedMotion" bindchange="setPreference" color="#6758e7"/></view></view>
           <view class="surface-panel"><text class="section-title">恢复默认</text><text class="muted page-copy">恢复浅色、舒适间距和默认动画。</text><button class="subtle-button full-button" bindtap="resetPreferences">恢复默认界面设置</button></view>
@@ -110,7 +115,7 @@
     <view wx:if="{{!keyboardOpen}}" class="mobile-bottom-nav">
       <button class="mobile-nav-item {{tab === 'play' ? 'active' : ''}}" data-tab="play" bindtap="chooseTab"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/{{tab === 'play' ? 'accent' : 'muted'}}/play.png" mode="aspectFit" aria-hidden="true"/><text>播放</text></button>
       <button class="mobile-nav-item {{tab === 'library' ? 'active' : ''}}" data-tab="library" bindtap="chooseTab"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/{{tab === 'library' ? 'accent' : 'muted'}}/music.png" mode="aspectFit" aria-hidden="true"/><text>音乐库</text></button>
-      <button wx:if="{{user.role === 'admin'}}" class="mobile-nav-item {{tab === 'account' ? 'active' : ''}}" data-tab="account" bindtap="chooseTab"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/{{tab === 'account' ? 'accent' : 'muted'}}/user.png" mode="aspectFit" aria-hidden="true"/><text>账号</text></button>
+      <button wx:if="{{user.role === 'admin' || botRole === 'manager'}}" class="mobile-nav-item {{tab === 'account' ? 'active' : ''}}" data-tab="account" bindtap="chooseTab"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/{{tab === 'account' ? 'accent' : 'muted'}}/user.png" mode="aspectFit" aria-hidden="true"/><text>账号</text></button>
       <button wx:else class="mobile-nav-item" bindtap="openSecurity"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/muted/user.png" mode="aspectFit" aria-hidden="true"/><text>我的</text></button>
       <button class="mobile-nav-item {{sheet === 'more' || tab === 'status' || tab === 'users' || tab === 'settings' || tab === 'help' ? 'active' : ''}}" data-tab="more" bindtap="chooseTab"><image class="ui-icon nav-icon" src="../../assets/ui/{{resolvedTheme}}/{{sheet === 'more' || tab === 'status' || tab === 'users' || tab === 'settings' || tab === 'help' ? 'accent' : 'muted'}}/more.png" mode="aspectFit" aria-hidden="true"/><text>更多</text></button>
     </view>
@@ -133,6 +138,10 @@
             <button wx:if="{{wechatBound === null && !busy}}" class="subtle-button full-button" bindtap="refreshWechatBinding">刷新绑定状态</button>
           </view>
           <view wx:else class="more-menu">
+            <block wx:if="{{botRole === 'manager' && user.role !== 'admin'}}">
+              <button class="more-link" data-tab="status" bindtap="chooseTab"><text>系统状态</text><text>›</text></button>
+              <button class="more-link" data-tab="settings" bindtap="chooseTab"><text>界面设置</text><text>›</text></button>
+            </block>
             <block wx:if="{{user.role === 'admin'}}">
               <button class="more-link" data-tab="status" bindtap="chooseTab"><image class="more-symbol" src="../../assets/ui/{{resolvedTheme}}/accent/activity.png" mode="aspectFit" aria-hidden="true"/><view><text class="track-title">系统状态</text><text class="muted small-copy">Bot、Gateway、媒体与运行信息</text></view><text>›</text></button>
               <button class="more-link" data-tab="users" bindtap="chooseTab"><image class="more-symbol" src="../../assets/ui/{{resolvedTheme}}/accent/users.png" mode="aspectFit" aria-hidden="true"/><view><text class="track-title">用户管理</text><text class="muted small-copy">角色、播放范围与登录状态</text></view><text>›</text></button>

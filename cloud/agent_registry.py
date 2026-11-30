@@ -61,6 +61,8 @@ def init_registry() -> None:
             """
         )
     bootstrap_from_environment()
+    from .bot_registry import init_schema
+    init_schema()
 
 
 def _configured_agents() -> list[tuple[str, str, str]]:
@@ -95,10 +97,7 @@ def _configured_agents() -> list[tuple[str, str, str]]:
 def bootstrap_from_environment() -> None:
     configured = _configured_agents()
     if not configured:
-        raise RuntimeError(
-            "Cloud requires EDGE_AGENT_TOKEN or EDGE_AGENTS_JSON; "
-            "plaintext tokens are read from environment only and stored as hashes"
-        )
+        return  # Devices can now be enrolled with a one-use pairing code.
     now = int(time.time())
     with _LOCK, _connect() as db:
         for agent_id, token, display_name in configured:

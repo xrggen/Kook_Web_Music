@@ -6,6 +6,8 @@ import time
 from typing import Any
 
 PROTOCOL_VERSION = 1
+CURRENT_PROTOCOL_VERSION = 2
+SUPPORTED_PROTOCOL_VERSIONS = frozenset({1, 2})
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 DEFAULT_COMMAND_TIMEOUT = 15.0
 
@@ -19,6 +21,7 @@ class ActionSpec:
 
 
 ACTIONS: dict[str, ActionSpec] = {
+    "runtime.identity": ActionSpec("GET", "/api/admin/runtime/identity", 10.0),
     "guild.list": ActionSpec("GET", "/api/guilds", 15.0, "guilds"),
     "channel.list": ActionSpec("GET", "/api/channels", 15.0, "channels"),
     "channel.active": ActionSpec("GET", "/api/channels/active", 8.0, "active"),
@@ -125,7 +128,7 @@ def decode_message(raw: str | bytes) -> dict[str, Any]:
         raise ProtocolError("invalid relay json") from exc
     if not isinstance(value, dict):
         raise ProtocolError("relay envelope must be an object")
-    if value.get("v") != PROTOCOL_VERSION:
+    if value.get("v") not in SUPPORTED_PROTOCOL_VERSIONS:
         raise ProtocolError("unsupported protocol version")
     message_type = value.get("type")
     if not isinstance(message_type, str) or not message_type:

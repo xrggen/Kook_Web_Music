@@ -21,7 +21,7 @@ except ImportError:
 import threading
 
 logger = logging.getLogger(__name__)
-_RUNTIME_LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'debug.log')
+_RUNTIME_LOG_PATH = os.environ.get('KOOK_MUSIC_RUNTIME_LOG_PATH') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'debug.log')
 _PLAYLIST_IMPORT_SLOTS = threading.BoundedSemaphore(MAX_PLAYLIST_IMPORT_CONCURRENCY)
 MAX_LOG_LINES = 1000
 MAX_LOG_READ_BYTES = 1024 * 1024

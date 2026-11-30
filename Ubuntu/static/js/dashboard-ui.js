@@ -1,6 +1,7 @@
 'use strict';
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
+    await window.KookBotContext?.ready;
     restoreLibraryImportIntent();
     bindDesktopPopoverBehavior();
     bindQueuePromoteActions();
@@ -21,6 +22,7 @@ function restoreLibraryImportIntent() {
     if (!intent || !['wy', 'qq', 'bili'].includes(intent.platform) || !intent.playlistId) {
         return;
     }
+    if (window.KookBotContext && (intent.bot_id !== window.KookBotContext.botId || intent.user_id !== window.KookBotContext.userId)) return;
 
     const radio = document.getElementById(`platform-${intent.platform}`);
     if (radio) {

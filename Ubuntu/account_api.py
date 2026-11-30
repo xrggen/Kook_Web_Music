@@ -14,8 +14,8 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-COOKIE_TXT_PATH = os.path.join(os.path.dirname(__file__), "Cookie", "cookie.txt")
-COOKIE_JSON_PATH = os.path.join(os.path.dirname(__file__), "Cookie", "cookies.json")
+COOKIE_TXT_PATH = os.environ.get('NETEASE_COOKIE_PATH') or os.path.join(os.path.dirname(__file__), "Cookie", "cookie.txt")
+COOKIE_JSON_PATH = os.environ.get('NETEASE_COOKIE_JSON_PATH') or os.path.join(os.path.dirname(__file__), "Cookie", "cookies.json")
 MAX_COOKIE_CHARS = 64 * 1024
 _SENSITIVE_RESPONSE_KEYS = frozenset({
     "cookie",

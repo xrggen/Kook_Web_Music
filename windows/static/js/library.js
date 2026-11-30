@@ -277,6 +277,8 @@ function createLibraryCard(item) {
 function handoffToDashboard(item) {
     try {
         localStorage.setItem('kookLibraryImportIntent', JSON.stringify({
+            bot_id: window.KookBotContext?.botId || '',
+            user_id: window.KookBotContext?.userId || '',
             platform: item.platform,
             playlistId: item.id,
             name: item.name,
@@ -285,7 +287,7 @@ function handoffToDashboard(item) {
     } catch (error) {
         console.warn('无法保存音乐库导入意图:', error);
     }
-    window.location.href = '/dashboard';
+    window.location.href = window.KookBotContext?.href('/dashboard') || '/dashboard';
 }
 
 function createEmptyState(iconClass, titleText, copyText) {

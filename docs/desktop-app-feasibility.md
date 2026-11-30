@@ -55,4 +55,4 @@ flowchart LR
 
 ## 当前状态
 
-这是目标设计与可行性评估。当前 V3 分支已有 [首轮 Windows 窗口入口与本地配置界面](../desktop/README.md)：它检查本机 Edge 身份，以独立 Edge 应用窗口展示真实控制台，并用 DPAPI 保存 Bot 配置。现有 Node API 启动代码和进程内 Edge Agent仍在；三平台内建、三进程、WebView2 原生宿主与安装包尚未实现。本机尚未安装新的打包工具或改动正在运行的服务；发行可行性仍需按上述阶段实机验证。
+当前 V3 分支已有 [Windows 绿色版入口与本地配置界面](../desktop/README.md)，通过 PyInstaller 目录式冻结提供自带 Python 的测试包；首次管理员密码、Bot Token 和 Cloud 配对可在界面完成。Guardian 用实例身份与 Job Object 管理自己启动的 Edge 服务和浏览器，默认与旧版使用不同端口，UI 样式与字体本地打包。现有 Node API 启动代码和进程内 Edge Agent 仍在；三平台内建、完整三进程、WebView2 原生宿主与安装包仍待实施。实际测试方式与运行依赖见 [绿色版测试说明](portable-testing.md)。

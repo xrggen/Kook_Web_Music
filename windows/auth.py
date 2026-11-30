@@ -25,6 +25,7 @@ from flask import (
     request,
     url_for,
     has_request_context,
+    current_app,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -111,7 +112,7 @@ ROLE_PERMISSIONS = {
     "user": {"playback.read", "playback.control"},
 }
 USER_PAGE_ALLOW = {"/", "/dashboard", "/library", "/change-password"}
-ADMIN_PAGE_PREFIXES = ("/account", "/status", "/settings", "/users", "/monitor")
+ADMIN_PAGE_PREFIXES = ("/account", "/status", "/settings", "/users", "/monitor", "/bots")
 ADMIN_API_PREFIXES = (
     "/api/account",
     "/api/qq/account",
@@ -1604,6 +1605,8 @@ def _reset_user_password(user_id: int):
 
 def _request_guard():
     path = request.path
+    if (request.method == "POST" and path in current_app.config.get("AUTH_PUBLIC_POST_PATHS", ())):
+        return None
     if path == WECHAT_LOGIN_PATH and request.method == "POST":
         return None
     if path.startswith("/static/") or path in PUBLIC_PATHS:
@@ -1635,6 +1638,11 @@ def _request_guard():
                 return _wechat_error("CSRF_FAILED", "CSRF 校验失败", 403)
             return _api_error("CSRF 校验失败", 403)
 
+    cloud_authorizer = current_app.extensions.get("cloud_request_authorizer")
+    if cloud_authorizer is not None:
+        handled, response = cloud_authorizer(user)
+        if handled:
+            return response
     return _authorize_request(user)
 
 
@@ -1679,7 +1687,7 @@ def _after_request(response):
             user_id=user["id"],
             resource_type="channel" if channel_id else ("guild" if guild_id else None),
             resource_id=channel_id or guild_id,
-            metadata={"path": request.path},
+            metadata={"path": request.path, **({"bot_id": g.cloud_bot_id} if getattr(g, "cloud_bot_id", None) else {})},
         )
 
     response.headers.setdefault("X-Content-Type-Options", "nosniff")

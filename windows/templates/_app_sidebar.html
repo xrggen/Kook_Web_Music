@@ -6,7 +6,7 @@
             <strong id="mobile-header-title">{{ sidebar_title|default('播放') }}</strong>
         </span>
     </a>
-    {% if current_user and current_user.role == 'admin' %}
+    {% if current_user and (current_user.role == 'admin' or can_manage_current_bot|default(false)) %}
     <a class="mobile-header-action" href="/status" aria-label="系统状态" title="系统状态">
         <span class="nav-status-dot" id="mobile-health-dot" aria-hidden="true"></span>
         <i class="bi bi-hdd-rack"></i>
@@ -31,7 +31,14 @@
         <a class="app-nav-item{% if active_page == 'library' %} active{% endif %}" href="/library"{% if active_page == 'library' %} aria-current="page"{% endif %}>
             <i class="bi bi-music-note-list"></i><span>音乐库</span>
         </a>
+        {% if current_user and can_manage_current_bot|default(false) and current_user.role != 'admin' %}
+        <a class="app-nav-item{% if active_page == 'account' %} active{% endif %}" href="/account"><i class="bi bi-person-fill"></i><span>音乐账号</span></a>
+        <a class="app-nav-item{% if active_page == 'status' %} active{% endif %}" href="/status"><i class="bi bi-hdd-rack-fill"></i><span>系统状态</span></a>
+        {% endif %}
         {% if current_user and current_user.role == 'admin' %}
+        {% if deployment_role|default('') == 'cloud' %}
+        <a class="app-nav-item{% if active_page == 'bots' %} active{% endif %}" href="/bots"><i class="bi bi-robot"></i><span>机器人与客户端</span></a>
+        {% endif %}
         <a class="app-nav-item{% if active_page == 'account' %} active{% endif %}" href="/account"{% if active_page == 'account' %} aria-current="page"{% endif %}>
             <i class="bi bi-person-fill"></i><span>音乐账号</span>
         </a>
@@ -82,7 +89,7 @@
 <nav class="mobile-bottom-nav" aria-label="移动端主导航">
     <a class="mobile-nav-item{% if active_page == 'play' %} active{% endif %}" href="/dashboard"{% if active_page == 'play' %} aria-current="page"{% endif %}><i class="bi bi-play-circle-fill"></i><span>播放</span></a>
     <a class="mobile-nav-item{% if active_page == 'library' %} active{% endif %}" href="/library"{% if active_page == 'library' %} aria-current="page"{% endif %}><i class="bi bi-music-note-list"></i><span>音乐库</span></a>
-    {% if current_user and current_user.role == 'admin' %}
+    {% if current_user and (current_user.role == 'admin' or can_manage_current_bot|default(false)) %}
     <a class="mobile-nav-item{% if active_page == 'account' %} active{% endif %}" href="/account"{% if active_page == 'account' %} aria-current="page"{% endif %}><i class="bi bi-person-fill"></i><span>账号</span></a>
     {% else %}
     <a class="mobile-nav-item" href="/change-password"><i class="bi bi-person-lock"></i><span>我的</span></a>
@@ -96,6 +103,7 @@
                 {% if current_user and current_user.role == 'admin' %}<span class="nav-status-dot" id="mobile-more-health-dot" aria-hidden="true"></span>{% endif %}
             </div>
             {% if current_user and current_user.role == 'admin' %}
+            {% if deployment_role|default('') == 'cloud' %}<a class="mobile-more-link" href="/bots"><span><i class="bi bi-robot"></i></span><div><strong>机器人与客户端</strong><small>配对、绑定和机器人权限</small></div><i class="bi bi-chevron-right"></i></a>{% endif %}
             <a class="mobile-more-link{% if active_page == 'status' %} active{% endif %}" href="/status"><span><i class="bi bi-hdd-rack-fill"></i></span><div><strong>系统状态</strong><small>Bot、Gateway、FFmpeg 与运行会话</small></div><i class="bi bi-chevron-right"></i></a>
             <a class="mobile-more-link{% if active_page == 'users' %} active{% endif %}" href="/users"><span><i class="bi bi-people-fill"></i></span><div><strong>用户管理</strong><small>角色、播放范围与登录状态</small></div><i class="bi bi-chevron-right"></i></a>
             <a class="mobile-more-link{% if active_page == 'settings' %} active{% endif %}" href="/settings"><span><i class="bi bi-gear-fill"></i></span><div><strong>设置</strong><small>主题、密度和动画偏好</small></div><i class="bi bi-chevron-right"></i></a>

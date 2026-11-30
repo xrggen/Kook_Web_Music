@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import logging
+import json
 import os
 import sys
+import uuid
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -11,6 +13,8 @@ from jinja2 import ChoiceLoader, FileSystemLoader
 
 ROOT = Path(__file__).resolve().parents[1]
 EDGE_DIR = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 
 def _platform_dir() -> Path:
@@ -24,11 +28,12 @@ def _platform_dir() -> Path:
 
 
 def _load_configuration(platform_dir: Path):
-    load_dotenv(platform_dir / ".env", override=False)
-    edge_env = Path(os.environ.get("EDGE_ENV_FILE", EDGE_DIR / ".env")).expanduser()
-    if not edge_env.is_absolute():
-        edge_env = ROOT / edge_env
-    load_dotenv(edge_env, override=True)
+    if os.environ.get("KOOK_MUSIC_SKIP_DOTENV") != "1":
+        load_dotenv(platform_dir / ".env", override=False)
+        edge_env = Path(os.environ.get("EDGE_ENV_FILE", EDGE_DIR / ".env")).expanduser()
+        if not edge_env.is_absolute():
+            edge_env = ROOT / edge_env
+        load_dotenv(edge_env, override=True)
 
     os.environ.setdefault("EDGE_LOCAL_WEB_HOST", "127.0.0.1")
     os.environ.setdefault("EDGE_LOCAL_PORT", os.environ.get("PORT", "18473"))
@@ -41,8 +46,42 @@ def _load_configuration(platform_dir: Path):
 
         local_settings = LocalSettingsStore()
         local_settings.apply_to_environment()
+        _prepare_v3_runtime(local_settings.data_dir)
         return local_settings
     return None
+
+
+def _prepare_v3_runtime(data_dir: Path) -> None:
+    """Keep installation data and each verified Bot's music data outside source."""
+    from edge.identity import probe_bot_identity
+
+    data_dir = Path(data_dir).resolve()
+    identity = probe_bot_identity(os.environ.get("BOT_TOKEN", "").strip())
+    generation = str(uuid.uuid4())
+    profile = data_dir / "profiles" / (identity["bot_id"] if identity["verified"] else "unbound-" + generation)
+    for path in (data_dir, profile / "Cookie", profile / "logs"):
+        path.mkdir(parents=True, exist_ok=True)
+    os.environ["KOOK_MUSIC_BOT_PUBLIC_IDENTITY"] = json.dumps(identity, ensure_ascii=False)
+    os.environ["KOOK_MUSIC_SERVICE_GENERATION"] = generation
+    os.environ.setdefault("KOOK_MUSIC_INSTANCE_ID", str(uuid.uuid4()))
+    overrides = {
+        "AUTH_DATABASE_PATH": data_dir / "control.db",
+        "INITIAL_ADMIN_CREDENTIAL_PATH": data_dir / "bootstrap-admin.json",
+        "EDGE_CONFIG_DATABASE_PATH": data_dir / "edge_config.db",
+        "EDGE_AGENT_SECRET_PATH": data_dir / "edge-agent.dpapi",
+        "NETEASE_COOKIE_PATH": profile / "Cookie" / "cookie.txt",
+        "NETEASE_COOKIE_JSON_PATH": profile / "Cookie" / "cookie.json",
+        "QQ_COOKIE_PATH": profile / "Cookie" / "qq_cookie.txt",
+        "QQ_CREDENTIAL_PATH": profile / "Cookie" / "qq_credential.json",
+        "BILI_COOKIE_PATH": profile / "Cookie" / "bili_cookie.txt",
+        "KOOK_MUSIC_LOG_PATH": profile / "logs" / "debug.log",
+        "KOOK_MUSIC_RUNTIME_LOG_PATH": profile / "logs" / "debug.log",
+        "KOOK_MUSIC_LOG_DIR": profile / "logs",
+        "KOOK_BOT_HEARTBEAT_PATH": profile / ".bot_heartbeat",
+        "KOOK_WEB_HEARTBEAT_PATH": profile / ".web_heartbeat",
+    }
+    for name, path in overrides.items():
+        os.environ[name] = str(path)
 
 
 def main() -> None:
@@ -50,6 +89,7 @@ def main() -> None:
     if not platform_dir.is_dir():
         raise RuntimeError(f"platform directory not found: {platform_dir}")
     local_settings = _load_configuration(platform_dir)
+    os.environ['KOOK_MUSIC_PLATFORM_ASSET_DIR'] = str(platform_dir)
 
     platform_text = str(platform_dir)
     if platform_text not in sys.path:
@@ -73,9 +113,13 @@ def main() -> None:
     platform_run.start_qq_music_api()
 
     application = create_app()
+    # Frozen top-level Python modules live at _MEIPASS/app.py, while the
+    # product assets intentionally retain their windows/ or Ubuntu/ directory.
+    application.template_folder = str(platform_dir / 'templates')
+    application.static_folder = str(platform_dir / 'static')
     application.jinja_loader = ChoiceLoader([
         FileSystemLoader(str(EDGE_DIR / "templates")),
-        application.jinja_loader,
+        FileSystemLoader(str(platform_dir / 'templates')),
     ])
     application.jinja_env.globals["deployment_role"] = "edge"
     application.jinja_env.globals["desktop_config_available"] = local_settings is not None

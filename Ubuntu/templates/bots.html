@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机器人与客户端 - gen Music</title>
+    <link href="/static/vendor/bootstrap-5.3.0/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
+    <link href="/static/vendor/bootstrap-icons-1.10.0/bootstrap-icons.css" rel="stylesheet">
+    {% include '_app_early_ui.html' %}
+</head>
+<body class="app-page settings-page">
+<div class="music-app-shell">
+    {% set active_page = 'bots' %}{% set sidebar_title = '机器人与客户端' %}{% include '_app_sidebar.html' %}
+    <main class="app-stage">
+        <header class="app-topbar"><div><span class="page-eyebrow">CLOUD CONTROL</span><h1>机器人与客户端</h1></div></header>
+        <div class="page-content settings-layout">
+            <div class="settings-stack">
+                <section class="surface-panel"><div class="surface-heading"><div><h2>接入 Windows 客户端</h2><p>生成一次性配对码，在 Edge 客户端设置中输入。未指定机器人时，接入后还需在下方批准绑定。</p></div></div>
+                    <form id="cloud-pair-form" class="surface-body">
+                        <label for="pair-bot-id" class="form-label">预定机器人 ID（可留空）</label><input id="pair-bot-id" class="form-control" maxlength="128" autocomplete="off">
+                        <button class="app-header-button primary mt-3" type="submit">生成配对码</button>
+                        <output id="pair-output" class="d-block mt-3" aria-live="polite"></output>
+                    </form>
+                </section>
+                <section class="surface-panel"><div class="surface-heading"><div><h2>机器人与绑定状态</h2><p>每个机器人只有一个活动客户端。批准前请核对客户端与机器人身份。</p></div><button id="cloud-bots-refresh" class="app-header-button" type="button">刷新</button></div><div id="cloud-bots-list" class="surface-body">正在加载…</div></section>
+            </div>
+            <aside class="settings-stack">
+                <section class="surface-panel"><div class="surface-heading"><div><h2>分配机器人权限</h2><p>选择机器人，再为 Cloud 用户授予该机器人的访问范围。</p></div></div>
+                    <form id="bot-member-form" class="surface-body">
+                        <label for="member-bot" class="form-label">机器人</label><select id="member-bot" class="form-select" required></select>
+                        <label for="member-user" class="form-label mt-3">Cloud 用户</label><select id="member-user" class="form-select" required></select>
+                        <label for="member-role" class="form-label mt-3">机器人内权限</label><select id="member-role" class="form-select"><option value="viewer">查看</option><option value="operator">播放操作</option><option value="manager">机器人管理</option></select>
+                        <label for="member-scopes" class="form-label mt-3">播放范围（JSON）</label><textarea id="member-scopes" class="form-control" rows="4" spellcheck="false">[{}]</textarea>
+                        <p class="muted-copy mt-2">[{}] 表示此机器人全部资源。限制服务器可填 [{"guild_id":"服务器ID"}]，限制频道再加入 channel_id。</p>
+                        <button type="submit" class="app-header-button primary mt-2">保存授权</button>
+                        <output id="member-output" class="d-block mt-2" aria-live="polite"></output>
+                    </form>
+                    <div id="bot-members-list" class="surface-body"></div>
+                </section>
+            </aside>
+        </div>
+    </main>
+</div>
+<script src="{{ url_for('static', filename='js/cloud-bots.js', v='1.0') }}"></script>
+</body></html>

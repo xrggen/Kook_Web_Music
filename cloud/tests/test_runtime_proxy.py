@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import time
 import unittest
+from unittest import mock
 
 from flask import Flask
 
 from cloud.runtime_proxy import RuntimeProxy, register_runtime_proxy_routes
+from cloud.tests.test_multi_bot import RegistryFixture, ADMIN
 
 
 class FakeHub:
@@ -22,11 +24,12 @@ class FakeHub:
     def state_snapshot(self, _agent_id: str):
         return {
             "last_event_at": time.time(),
+            "runtime_at": time.time(),
             "full": {},
             "runtime": {"active": {"guild-1": {}}},
         }
 
-    def call(self, agent_id: str, action: str, payload: dict, timeout: float):
+    def call(self, agent_id: str, action: str, payload: dict, timeout: float, command_id=None, expected_context=None):
         self.calls.append((agent_id, action, payload, timeout))
         return {
             "ok": True,
@@ -39,27 +42,36 @@ class FakeHub:
             },
         }
 
+    def bot_status(self, _bot_id):
+        return {"connected":self.connected,"service_generation":"gen","connection_epoch":"epoch"}
+
 
 class FakeAuth:
-    pass
+    @staticmethod
+    def current_user(): return ADMIN
 
 
 def invoke_channel_active(hub: FakeHub):
     app = Flask(__name__)
     proxy = RuntimeProxy(hub, FakeAuth())
     with app.test_request_context("/api/channels/active?guild_id=guild-1"):
-        return proxy.invoke("channel.active")
+        return proxy.invoke("channel.active", "bot-a")
 
 
-class RuntimeProxyTests(unittest.TestCase):
+class RuntimeProxyTests(RegistryFixture):
+    def setUp(self):
+        super().setUp()
+        self.enroll()
+
     def test_single_repeat_route_forwards_channel_context_to_edge(self):
         hub = FakeHub(connected=True)
         app = Flask(__name__)
         register_runtime_proxy_routes(app, RuntimeProxy(hub, FakeAuth()))
 
         response = app.test_client().post(
-            "/api/playlist/single-repeat",
+            "/api/bots/bot-a/playlist/single-repeat",
             json={"guild_id": "guild-1", "channel_id": "channel-1"},
+            headers={"Idempotency-Key":"synthetic-operation-001","X-Kook-Service-Generation":"gen","X-Kook-Connection-Epoch":"epoch"},
         )
 
         assert response.status_code == 200
@@ -84,7 +96,8 @@ class RuntimeProxyTests(unittest.TestCase):
         response, status = invoke_channel_active(hub)
 
         assert status == 200
-        assert response.get_json() == {
+        body=response.get_json()
+        assert {key:body[key] for key in ("success","active","edge_stale")} == {
             "success": True,
             "active": {},
             "edge_stale": True,

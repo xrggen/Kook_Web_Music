@@ -1,0 +1,3 @@
+# Preserve upstream asset bytes so local SRI and the vendor manifest stay valid.
+/windows/static/vendor/** -text
+/Ubuntu/static/vendor/** -text

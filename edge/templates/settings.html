@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>设置 - gen Music Edge</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet" integrity="sha384-l4UPAMHGzl7zwogLW4nOwaU2XTk6oiM1jhCRQstZEndoIiA2I5bg6fST3wzBSRBD" crossorigin="anonymous">
+    <link href="/static/vendor/bootstrap-5.3.0/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link href="/static/vendor/bootstrap-icons-1.10.0/bootstrap-icons.css" rel="stylesheet" integrity="sha384-l4UPAMHGzl7zwogLW4nOwaU2XTk6oiM1jhCRQstZEndoIiA2I5bg6fST3wzBSRBD" crossorigin="anonymous">
     <link href="{{ url_for('static', filename='css/style.css', v='3.0') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
     {% include '_app_early_ui.html' %}
@@ -38,6 +38,7 @@
                 <section class="surface-panel">
                     <div class="surface-heading"><div><span class="page-eyebrow">LOCAL SERVICE</span><h2>机器人与媒体配置</h2><p>保存后重启 Edge 服务生效。Bot Token 只接受新值，不回显或写入浏览器存储。</p></div></div>
                     <div class="surface-body">
+                        <div class="settings-note mb-3"><strong id="edge-bot-identity-name">正在读取机器人身份</strong><br><span id="edge-bot-identity-detail">本地验证完成后只向 Cloud 上报机器人公开身份。</span></div>
                         <div class="setting-row">
                             <div class="setting-copy"><strong>KOOK Bot Token</strong><span id="edge-bot-token-state">正在读取配置状态</span></div>
                             <input class="form-control" id="edge-bot-token" type="password" autocomplete="new-password" spellcheck="false" maxlength="512" placeholder="留空表示不修改" style="max-width:310px;">
@@ -59,6 +60,17 @@
                 </section>
                 {% endif %}
                 <section class="surface-panel">
+                    <div class="surface-heading"><div><span class="page-eyebrow">CLOUD PAIRING</span><h2>连接 Cloud</h2><p>在 Cloud 客户端管理中生成配对码，再将此客户端与当前机器人绑定。Bot Token 保留在本机。</p></div></div>
+                    <div class="surface-body">
+                        <label class="form-label small" for="edge-cloud-url">Cloud 控制台地址</label>
+                        <input class="form-control mb-3" id="edge-cloud-url" type="url" autocomplete="off" placeholder="https://music.example.com:28443">
+                        <label class="form-label small" for="edge-pair-code">一次性配对码</label>
+                        <input class="form-control" id="edge-pair-code" type="password" autocomplete="new-password" maxlength="256" spellcheck="false">
+                        <button class="app-header-button primary mt-3" id="edge-pair-submit" type="button"><i class="bi bi-link-45deg"></i><span>配对当前机器人</span></button>
+                        <div id="edge-pair-message" class="muted-copy mt-2" role="status" aria-live="polite"></div>
+                    </div>
+                </section>
+                <section class="surface-panel">
                     <div class="surface-heading"><div><span class="page-eyebrow">REMOTE CONTROL</span><h2>远程控制节点</h2><p>Edge 主动连接 Cloud。任意时刻只维持一条 WSS，当前端口失败时自动在端口池内切换。</p></div></div>
                     <div class="surface-body">
                         <div class="setting-row">
@@ -69,8 +81,8 @@
                             <div class="col-12 col-lg-7"><label class="form-label small" for="edge-relay-host">Cloud 主机</label><input class="form-control" id="edge-relay-host" autocomplete="off" placeholder="music.example.com"></div>
                             <div class="col-6 col-lg-2"><label class="form-label small" for="edge-relay-port-start">起始端口</label><input class="form-control" id="edge-relay-port-start" type="number" min="1024" max="65535" value="28470"></div>
                             <div class="col-6 col-lg-3"><label class="form-label small" for="edge-relay-port-end">结束端口</label><input class="form-control" id="edge-relay-port-end" type="number" min="1024" max="65535" value="28479"></div>
-                            <div class="col-12 col-lg-7"><label class="form-label small" for="edge-relay-path">WSS 路径</label><input class="form-control" id="edge-relay-path" value="/edge/v1/connect"></div>
-                            <div class="col-12 col-lg-5"><label class="form-label small" for="edge-agent-id">Agent ID</label><input class="form-control" id="edge-agent-id" autocomplete="off" value="edge-main"></div>
+                            <div class="col-12 col-lg-7"><label class="form-label small" for="edge-relay-path">WSS 路径</label><input class="form-control" id="edge-relay-path" value="/edge/v2/connect" readonly></div>
+                            <div class="col-12 col-lg-5"><label class="form-label small" for="edge-agent-id">此安装的 Agent ID</label><input class="form-control" id="edge-agent-id" autocomplete="off" readonly></div>
                             <div class="col-12 col-lg-6"><label class="form-label small" for="edge-agent-name">Agent 名称</label><input class="form-control" id="edge-agent-name" autocomplete="off" value="Primary Edge"></div>
                             <div class="col-12 col-lg-6"><label class="form-label small" for="edge-agent-token">Agent Token</label><input class="form-control" id="edge-agent-token" type="password" autocomplete="new-password" placeholder="已配置时留空不修改"></div>
                         </div>
@@ -123,7 +135,7 @@
                     <div class="surface-body">
                         <div class="settings-note"><strong>本地 WebUI 独立运行</strong><br>Cloud/WSS 断线不会影响 KOOK Bot、当前播放、自动下一首、音乐平台凭据和本地 WebUI。</div>
                         <div class="settings-note mt-2"><strong>本地监听</strong><br>默认 127.0.0.1:18473。如需局域网访问，请通过 EDGE_LOCAL_WEB_HOST=0.0.0.0 显式开放，并保留 Web Auth/CSRF 与主机防火墙。</div>
-                        <div class="settings-note mt-2"><strong>Token 不回显</strong><br>Agent Token 使用独立 Secret 文件原子保存；API 只返回是否已配置，网页不会读取原值。</div>
+                        <div class="settings-note mt-2"><strong>Token 不回显</strong><br>Windows 的 Bot/Agent Token 使用当前用户的 DPAPI 加密保存；API 只返回是否已配置，网页不会读取原值。</div>
                     </div>
                 </section>
                 <section class="surface-panel settings-danger">
@@ -139,6 +151,6 @@
     </main>
 </div>
 <script src="{{ url_for('static', filename='js/settings.js', v='2.0') }}"></script>
-<script src="/edge-static/edge-settings.js?v=1.0"></script>
+<script src="/edge-static/edge-settings.js?v=2.0"></script>
 </body>
 </html>

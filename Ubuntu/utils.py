@@ -13,7 +13,7 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
-COOKIE_TXT_PATH = os.path.join(os.path.dirname(__file__), "Cookie", "cookie.txt")
+COOKIE_TXT_PATH = os.environ.get('NETEASE_COOKIE_PATH') or os.path.join(os.path.dirname(__file__), "Cookie", "cookie.txt")
 MAX_COOKIE_CHARS = 64 * 1024
 MAX_SEARCH_KEYWORD_LENGTH = 256
 MAX_SEARCH_RESULTS = 30

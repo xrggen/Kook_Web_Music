@@ -4,6 +4,7 @@ import json
 import asyncio
 import sys
 import time
+import uuid
 from typing import Dict, Any, List, Union, Optional
 import threading
 import requests
@@ -76,7 +77,7 @@ class _PrivateRotatingFileHandler(RotatingFileHandler):
         return stream
 
 
-_log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'debug.log')
+_log_path = os.environ.get('KOOK_MUSIC_LOG_PATH') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'debug.log')
 _root_logger = logging.getLogger()
 _root_logger.setLevel(logging.INFO)
 _formatter = logging.Formatter(
@@ -100,13 +101,15 @@ if not any(type(handler) is logging.StreamHandler for handler in _root_logger.ha
     _stream_handler.setFormatter(_formatter)
     _root_logger.addHandler(_stream_handler)
 logger = logging.getLogger(__name__)
+_SERVICE_GENERATION = os.environ.get("KOOK_MUSIC_SERVICE_GENERATION") or str(uuid.uuid4())
+_IDENTITY_CACHE = None
 
 # 只关闭Flask的HTTP访问日志，保留其他日志
 logging.getLogger('werkzeug').setLevel(logging.ERROR)
 
 # Bot 与 Web 使用独立心跳，避免活跃的 Flask 请求掩盖 Bot 事件循环卡死。
-BOT_HEARTBEAT_FILE = os.path.join(os.path.dirname(__file__), ".bot_heartbeat")
-WEB_HEARTBEAT_FILE = os.path.join(os.path.dirname(__file__), ".web_heartbeat")
+BOT_HEARTBEAT_FILE = os.environ.get("KOOK_BOT_HEARTBEAT_PATH") or os.path.join(os.path.dirname(__file__), ".bot_heartbeat")
+WEB_HEARTBEAT_FILE = os.environ.get("KOOK_WEB_HEARTBEAT_PATH") or os.path.join(os.path.dirname(__file__), ".web_heartbeat")
 
 
 def _write_heartbeat(path):
@@ -250,7 +253,7 @@ try:
     logger.info(f"FFPROBE路径: {FFPROBE_PATH}")
 except Exception as e:
     logger.error("FFMPEG配置错误: %s", type(e).__name__)
-    sys.exit(1)
+    logger.warning("媒体工具尚未就绪；本地设置仍可用，请填写 FFmpeg 路径后重启")
 
 # 获取用户所在的语音频道
 async def find_user_voice_channel(gid: str, aid: str) -> Union[str, None]:
@@ -1623,7 +1626,28 @@ def debug():
 
 
 def healthz():
-    return jsonify({"status": "ok", "role": current_app.jinja_env.globals.get("deployment_role", "standalone")})
+    return jsonify({"status": "ok", "role": current_app.jinja_env.globals.get("deployment_role", "standalone"),
+                    "app_family": "kookmusic-v3", "instance_id": os.environ.get("KOOK_MUSIC_INSTANCE_ID", "")})
+
+
+def runtime_identity():
+    global _IDENTITY_CACHE
+    try:
+        identity = json.loads(os.environ.get("KOOK_MUSIC_BOT_PUBLIC_IDENTITY", "{}"))
+    except (TypeError, ValueError):
+        identity = {}
+    if not identity:
+        if _IDENTITY_CACHE is None:
+            from edge.identity import probe_bot_identity
+            _IDENTITY_CACHE = probe_bot_identity(BOT_TOKEN)
+        identity = _IDENTITY_CACHE
+    health = runtime_health.snapshot()
+    return jsonify({"success": True, "bot_id": str(identity.get("bot_id") or ""),
+                    "name": str(identity.get("name") or ""), "avatar": str(identity.get("avatar") or ""),
+                    "verified": identity.get("verified") is True, "identity_state": identity.get("state", "unconfigured"),
+                    "service_generation": _SERVICE_GENERATION,
+                    "service_ready": True, "bot_identity_ready": identity.get("verified") is True,
+                    "bot_gateway_ready": health.bot_state == "online"})
 
 
 def create_app(start_bot=True):
@@ -1650,6 +1674,7 @@ def create_app(start_bot=True):
 
     application.add_url_rule('/api/debug', 'debug', debug, methods=['GET'])
     application.add_url_rule('/healthz', 'healthz', healthz, methods=['GET'])
+    application.add_url_rule('/api/admin/runtime/identity', 'runtime_identity', runtime_identity, methods=['GET'])
 
     try:
         from .api import api_bp

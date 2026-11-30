@@ -34,11 +34,12 @@
         el(ids.host).value = cfg.host || '';
         el(ids.start).value = cfg.port_start ?? 28470;
         el(ids.end).value = cfg.port_end ?? 28479;
-        el(ids.path).value = cfg.path || '/edge/v1/connect';
+        el(ids.path).value = cfg.path || '/edge/v2/connect';
         el(ids.tls).checked = Boolean(cfg.tls_verify);
-        el(ids.agentId).value = cfg.agent_id || 'edge-main';
+        el(ids.agentId).value = cfg.agent_id || '';
         el(ids.agentName).value = cfg.agent_name || 'Primary Edge';
         el(ids.token).placeholder = data.token_configured ? '已配置；留空表示不修改' : '尚未配置';
+        if (el('edge-cloud-url') && cfg.cloud_origin) el('edge-cloud-url').value = cfg.cloud_origin;
     }
 
     function fillLocalSettings(data) {
@@ -62,6 +63,16 @@
     function stateText(state) {
         const map = {connected:'已连接',connecting:'连接中',disconnected:'已断开',disabled:'已禁用',configuration_error:'配置异常',local_runtime_unavailable:'本地运行时不可用',failed:'Agent 异常',starting:'启动中'};
         return map[state] || state || '未知';
+    }
+
+    async function loadIdentity() {
+        const name = el('edge-bot-identity-name'), detail = el('edge-bot-identity-detail');
+        if (!name || !detail) return;
+        try {
+            const identity = await jsonRequest('/api/admin/runtime/identity');
+            name.textContent = identity.verified ? `${identity.name || 'KOOK Bot'} · ${identity.bot_id}` : '机器人待配置或验证失败';
+            detail.textContent = identity.verified ? '已验证此 Bot 身份；配对和远程指令始终绑定此机器人。' : '填写有效 Bot Token 并重启服务后再进行 Cloud 配对。';
+        } catch { name.textContent = '无法读取机器人身份'; detail.textContent = '请刷新后重试。'; }
     }
 
     function renderPorts(ports) {
@@ -158,6 +169,20 @@
         } catch (error) { message(error.message, true); }
     });
 
+    el('edge-pair-submit')?.addEventListener('click', async event => {
+        const button = event.currentTarget, output = el('edge-pair-message');
+        button.disabled = true; output.textContent = '正在配对…';
+        try {
+            const result = await jsonRequest('/api/admin/edge/pair', { method: 'POST', body: JSON.stringify({
+                cloud_url: el('edge-cloud-url').value.trim(), code: el('edge-pair-code').value.trim(),
+            }) });
+            el('edge-pair-code').value = '';
+            output.textContent = result.approved ? '配对成功，正在连接 Cloud。' : '设备已配对，等待 Cloud 管理员批准机器人绑定。';
+            await loadConfig();
+        } catch (failure) { output.textContent = failure.message || '配对失败'; }
+        finally { button.disabled = false; }
+    });
+
     document.getElementById('edge-relay-test')?.addEventListener('click', async event => {
         const button = event.currentTarget;
         button.disabled = true;
@@ -173,6 +198,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         loadConfig().catch(error => message(error.message, true));
+        loadIdentity();
         loadLocalSettings().catch(() => {
             const output = el('edge-local-message');
             if (output) output.textContent = '本地配置状态读取失败，请刷新后重试。';

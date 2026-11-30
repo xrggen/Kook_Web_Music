@@ -7,7 +7,7 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 | 需求 | 启动入口 | 接下来读 |
 | --- | --- | --- |
 | 在 Windows 上运行机器人和本地控制台 | `python windows/run.py` | [Windows 快速启动](windows/README.md) |
-| 试用 V3 Windows Edge 应用窗口 | 先运行 `python edge/run.py`，再打开 `desktop/client.pyw` | [首轮客户端说明](desktop/README.md) |
+| 试用 V3 Windows Edge 绿色版 | 解压测试包后双击 `KookMusicV3.exe` | [绿色版测试说明](docs/portable-testing.md) |
 | 在 Ubuntu 上运行机器人和本地控制台 | `python3 Ubuntu/run.py` | [Ubuntu 快速启动](Ubuntu/README.md) |
 | 公网控制，家里或局域网的机器负责播放 | 云服务器运行 `cloud/run.py`，播放机运行 `edge/run.py` | [Cloud / Edge 部署](docs/cloud-edge-deployment.md) |
 | 从微信小程序控制机器人 | 把 `wechat-miniapp/` 装配到宿主小程序，连接 Cloud HTTPS | [小程序集成](wechat-miniapp/README.md) |
@@ -23,6 +23,8 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 5. 远程模式还需在 Cloud 的 `/healthz` 确认 `edge_connected: true`。**同一播放机只启动一个运行入口。** Edge 也提供本地控制台和 Bot。
 
 安装、初始化、长期运行及升级见 [部署说明](docs/deployment.md)。
+
+V3 Cloud 支持多个客户端与机器人：管理员在“机器人与客户端”生成配对码、批准绑定并授权用户；Web/小程序先选机器人，再选服务器与语音频道。Bot Token 保留在客户端，Cloud 通过公开 Bot ID 路由。Cloud 和 Edge 需配套升级，详见 [多机器人接入](docs/cloud-edge-deployment.md)。
 
 ## 界面预览
 

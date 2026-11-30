@@ -4,6 +4,7 @@ import sys
 import logging
 import subprocess
 import signal
+import socket
 import atexit
 import time
 import threading
@@ -27,7 +28,7 @@ except ImportError:
     from runtime_health import runtime_health
     from service_watchdog import WatchdogConfig, WatchdogEvaluator
 
-APP_DIR = os.path.dirname(os.path.realpath(__file__))
+APP_DIR = os.path.realpath(os.environ.get('KOOK_MUSIC_PLATFORM_ASSET_DIR') or os.path.dirname(os.path.realpath(__file__)))
 PROJECT_ROOT = os.path.dirname(APP_DIR)
 RUN_SCRIPT = os.path.realpath(__file__)
 ENV_FILE = os.path.join(APP_DIR, ".env")
@@ -128,7 +129,9 @@ logging.basicConfig(
     handlers=[logging.StreamHandler()]
 )
 logger = logging.getLogger(__name__)
-_log_path = os.path.join(APP_DIR, "debug.log")
+_RUNTIME_LOG_DIR = os.environ.get('KOOK_MUSIC_LOG_DIR') or APP_DIR
+os.makedirs(_RUNTIME_LOG_DIR, exist_ok=True)
+_log_path = os.environ.get('KOOK_MUSIC_RUNTIME_LOG_PATH') or os.path.join(_RUNTIME_LOG_DIR, "debug.log")
 if not any(
     isinstance(handler, logging.FileHandler)
     and os.path.abspath(getattr(handler, "baseFilename", "")) == _log_path
@@ -344,6 +347,17 @@ def _process_belongs_to_dir(pid: int, expected_dir: str) -> bool:
 
 def _kill_port(port: int, expected_dir: str):
     """终止指定 API 目录中占用端口的残留进程（仅 Windows）。"""
+    if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1':
+        # Shared npm directories identify a component, not an application
+        # instance. Never stop another portable/client process by its cwd.
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+                if hasattr(socket, 'SO_EXCLUSIVEADDRUSE'):
+                    probe.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                probe.bind(('127.0.0.1', port))
+        except OSError as exc:
+            raise ValueError(f'音乐 API 端口 {port} 已被占用，请先关闭冲突实例') from exc
+        return
     try:
         out = subprocess.check_output(
             ['netstat', '-ano'],
@@ -462,7 +476,7 @@ def start_music_api():
         _kill_port(port, api_dir)
 
     logger.info("正在启动系统网易云音乐API服务: %s", api_dir)
-    api_log = os.path.join(APP_DIR, "netease_api_output.log")
+    api_log = os.path.join(_RUNTIME_LOG_DIR, "netease_api_output.log")
     log_file = _open_private_log(api_log)
 
     logger.info(
@@ -478,7 +492,8 @@ def start_music_api():
             env=child_env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | (subprocess.CREATE_NO_WINDOW
+                if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1' else 0)),
         )
     else:
         _music_api_process = subprocess.Popen(
@@ -574,7 +589,7 @@ def start_qq_music_api():
         _kill_port(port, api_dir)
 
     logger.info("正在启动系统QQ音乐API服务: %s", api_dir)
-    api_log = os.path.join(APP_DIR, "qq_api_output.log")
+    api_log = os.path.join(_RUNTIME_LOG_DIR, "qq_api_output.log")
     log_file = _open_private_log(api_log)
     qq_bootstrap = (
         "const loaded=require(process.argv[1]);"
@@ -596,7 +611,8 @@ def start_qq_music_api():
             env=child_env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
+            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | (subprocess.CREATE_NO_WINDOW
+                if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1' else 0)),
         )
     else:
         _qq_music_api_process = subprocess.Popen(
@@ -780,6 +796,8 @@ def _configure_restart_entrypoint(entrypoint):
 
 def _build_restart_command():
     """返回与当前工作目录无关、保留启动角色的确定性重启命令。"""
+    if getattr(sys, 'frozen', False):
+        return [PYTHON_EXECUTABLE, '--edge-service']
     arguments = sys.argv[1:] if _restart_arguments is None else _restart_arguments
     return [PYTHON_EXECUTABLE, _restart_entrypoint, *arguments]
 
@@ -844,6 +862,10 @@ _restart_in_progress = threading.Event()
 def _perform_full_restart(reasons):
     if _restart_in_progress.is_set():
         return "in_progress"
+    if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1':
+        _restart_in_progress.set()
+        logger.error('[看门狗] 绿色版服务需要恢复，请从应用退出后重新启动；原因=%s', ', '.join(reasons))
+        return 'guardian_managed'
 
     restart_plan = _prepare_restart_environment()
     if restart_plan is None:

@@ -29,7 +29,9 @@ test('list counters stay synchronized with native rows and clear together after 
 function deferred() { let resolve; const promise = new Promise(done => { resolve = done }); return { promise, resolve } }
 function network() {
   const pending = [], values = new Map(), timers = new Map(), listeners = new Map(); let timer = 0
-  const api = { request(options) { const task = { abort() { options.fail({ errMsg: 'cancelled' }) } }; pending.push({ options, task }); return task },
+  const api = { request(options) { const task = { abort() { options.fail({ errMsg: 'cancelled' }) } };
+    if (options.url.endsWith('/api/bots')) { options.success({ statusCode: 404, data: { success: false, error: 'Legacy fixture' }, header: {} }); return task }
+    pending.push({ options, task }); return task },
     getStorageSync: key => values.get(key), setStorageSync: (key, value) => values.set(key, value),
     getWindowInfo: () => ({ windowWidth: 375, windowHeight: 720, statusBarHeight: 24 }), getAppBaseInfo: () => ({ fontSizeSetting: 16, theme: 'dark' }),
     setNavigationBarColor() {}, onKeyboardHeightChange: fn => listeners.set('keyboard', fn), offKeyboardHeightChange: fn => { assert.equal(fn, listeners.get('keyboard')); listeners.delete('keyboard') },

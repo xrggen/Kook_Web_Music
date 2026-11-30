@@ -13,6 +13,7 @@ const COOKIE = 's'.repeat(43), CSRF = 'c'.repeat(43)
 function network() {
   const pending = [], writes = []
   const api = { request(options) { const task = { aborted: false, abort() { task.aborted = true; options.fail({ errMsg: 'cancelled' }) } };
+    if (options.url.endsWith('/api/bots')) { options.success({ statusCode: 404, data: { success: false, error: 'Legacy fixture' }, header: {} }); return task }
     pending.push({ options, task }); return task }, getStorageSync() {}, setStorageSync: (key, value) => writes.push({ key, value }) }
   return { api, pending, writes }
 }
