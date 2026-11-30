@@ -10,7 +10,8 @@
 flowchart LR
     UI["桌面窗口 / 本地 Web"] --> Service["应用服务层：统一搜索、账号、队列"]
     Bot["KOOK 指令"] --> Service
-    Cloud["Cloud 控制请求"] --> Service
+    Cloud["Cloud 控制请求"] --> Bridge["CloudBridge 独立进程"]
+    Bridge -->|受限 IPC| Service
     Service --> Registry["ProviderRegistry / 能力与错误模型"]
     Registry --> N["NetEaseProvider：Python"]
     Registry --> Q["QQProvider：Python"]
@@ -20,7 +21,7 @@ flowchart LR
     Store["用户数据：登录态与设置"] --> Registry
 ```
 
-“内建”指平台能力属于应用服务层，而非只把 Node 可执行文件和 npm 包装进安装器。桌面 GUI 与业务后端是否分成两个应用进程属于窗口生命周期设计；无论如何，**不能再有独立的网易云或 QQ 本地 API 服务进程**。现有 Web、KOOK、Cloud 的业务协议应由应用服务层统一承接。
+“内建”指平台能力属于服务进程的应用服务层，而非只把 Node 可执行文件和 npm 包装进安装器。V3 的 Guardian、Service、CloudBridge 三个常驻角色及其通信见 [三进程架构](v3-process-architecture.md)；**不能再有独立的网易云或 QQ 本地 API 服务进程**。Web、KOOK 的业务入口由 Service 承接，CloudBridge 经受限 IPC 请求同一业务能力。
 
 ## 现有能力与迁移范围
 
