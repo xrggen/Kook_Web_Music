@@ -1,0 +1,62 @@
+/* V3 Edge desktop pass. Cloud and mobile keep their shared layout. */
+@media (min-width: 821px) {
+    body[data-edge-desktop="v3"] .music-app-shell {
+        animation: v3-shell-enter 280ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+
+    body[data-edge-desktop="v3"] .app-content-grid,
+    body[data-edge-desktop="v3"] .page-content {
+        animation: v3-view-enter 220ms cubic-bezier(.22, 1, .36, 1) both;
+    }
+}
+
+.v3-connection-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    background: var(--app-surface);
+    color: var(--app-muted);
+    font-size: .65rem;
+    font-weight: 700;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.v3-connection-pill:hover {
+    color: var(--app-text);
+    border-color: var(--app-border-strong);
+}
+.v3-connection-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--app-muted);
+}
+.v3-connection-pill[data-state="connected"] .dot { background: var(--app-success); }
+.v3-connection-pill[data-state="connecting"] .dot { background: var(--app-warning); animation: v3-status-pulse 1s infinite alternate; }
+.v3-connection-pill[data-state="error"] .dot { background: var(--app-danger); }
+
+@keyframes v3-shell-enter {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes v3-view-enter {
+    from { opacity: 0; transform: translateY(7px) scale(.997); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes v3-status-pulse {
+    to { opacity: .35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body[data-edge-desktop="v3"] .music-app-shell,
+    body[data-edge-desktop="v3"] .app-content-grid,
+    body[data-edge-desktop="v3"] .page-content,
+    .v3-connection-pill .dot {
+        animation: none;
+    }
+}

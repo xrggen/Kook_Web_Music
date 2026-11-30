@@ -41,6 +41,24 @@
         el(ids.token).placeholder = data.token_configured ? '已配置；留空表示不修改' : '尚未配置';
     }
 
+    function fillLocalSettings(data) {
+        const cfg = data.settings || {};
+        el('edge-allow-guilds').value = cfg.ALLOWGROUP || '';
+        el('edge-allow-channels').value = cfg.ALLOWCHANNEL || '';
+        el('edge-allow-users').value = cfg.ALLOWUSER || '';
+        el('edge-ffmpeg-path').value = cfg.FFMPEG_PATH || '';
+        el('edge-ffprobe-path').value = cfg.FFPROBE_PATH || '';
+        el('edge-bot-unrestricted').checked = Boolean(cfg.BOT_ALLOW_UNRESTRICTED);
+        el('edge-bot-token-state').textContent = data.bot_token_configured
+            ? '已配置；输入新值可更换，原值不会回显' : '尚未配置';
+    }
+
+    async function loadLocalSettings() {
+        if (!el('edge-local-save')) return;
+        const data = await jsonRequest('/api/admin/edge/local-settings');
+        fillLocalSettings(data);
+    }
+
     function stateText(state) {
         const map = {connected:'已连接',connecting:'连接中',disconnected:'已断开',disabled:'已禁用',configuration_error:'配置异常',local_runtime_unavailable:'本地运行时不可用',failed:'Agent 异常',starting:'启动中'};
         return map[state] || state || '未知';
@@ -103,6 +121,35 @@
         } catch (error) { message(error.message, true); }
     });
 
+    el('edge-local-save')?.addEventListener('click', async event => {
+        const button = event.currentTarget;
+        const output = el('edge-local-message');
+        button.disabled = true;
+        output.textContent = '正在保存…';
+        try {
+            const payload = {
+                ALLOWGROUP: el('edge-allow-guilds').value,
+                ALLOWCHANNEL: el('edge-allow-channels').value,
+                ALLOWUSER: el('edge-allow-users').value,
+                FFMPEG_PATH: el('edge-ffmpeg-path').value,
+                FFPROBE_PATH: el('edge-ffprobe-path').value,
+                BOT_ALLOW_UNRESTRICTED: el('edge-bot-unrestricted').checked,
+            };
+            const token = el('edge-bot-token').value.trim();
+            if (token) payload.bot_token = token;
+            const data = await jsonRequest('/api/admin/edge/local-settings', {
+                method: 'PATCH', body: JSON.stringify(payload),
+            });
+            el('edge-bot-token').value = '';
+            fillLocalSettings(data);
+            output.textContent = '已保存。请重启 Edge 服务后生效；当前播放不会被本次保存打断。';
+        } catch (error) {
+            output.textContent = error.message || '保存失败';
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     document.getElementById('edge-relay-reconnect')?.addEventListener('click', async () => {
         try {
             await jsonRequest('/api/admin/edge/reconnect', {method:'POST', body:'{}'});
@@ -126,6 +173,10 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         loadConfig().catch(error => message(error.message, true));
+        loadLocalSettings().catch(() => {
+            const output = el('edge-local-message');
+            if (output) output.textContent = '本地配置状态读取失败，请刷新后重试。';
+        });
         statusTimer = window.setInterval(refreshStatus, 5000);
     }, {once:true});
     window.addEventListener('beforeunload', () => statusTimer && clearInterval(statusTimer));

@@ -38,8 +38,8 @@ Cloud 可用 [systemd 示例](deployment.md#systemd)托管，把启动脚本、�
 
 ## 启动 Edge
 
-1. 按 [Windows](../windows/README.md) 或 [Ubuntu](../Ubuntu/README.md) 准备播放依赖，配置平台目录的 Bot Token 与白名单。已有单机进程时先停它。
-2. 按 [Edge 配置模板](../edge/.env.example)创建 `edge/.env`。设置 `EDGE_RELAY_ENABLED=true`、Cloud 主机名、端口池、`EDGE_AGENT_ID` 和与 Cloud 一致的 `EDGE_AGENT_TOKEN`。公网 TLS 校验保持开启。
+1. 按 [Windows](../windows/README.md) 或 [Ubuntu](../Ubuntu/README.md) 准备播放依赖。Ubuntu Edge 在平台目录配置 Bot Token 与白名单；V3 Windows Edge 可启动并登录后在本地设置页填写，保存后重启 Edge。已有单机进程时先停它。
+2. Ubuntu Edge 按 [Edge 配置模板](../edge/.env.example)创建 `edge/.env`，设置 Cloud 主机名、端口池、Agent ID 和与 Cloud 一致的 Agent Token。V3 Windows Edge 可在首次登录后的“设置 → 远程控制节点”填写这些值，无需预先创建 Edge `.env`。公网 TLS 校验保持开启。
 3. 从仓库根目录运行 `python edge/run.py`，Windows CMD 可运行 `start-edge.cmd`。Edge 同时提供本地页面和播放服务。
 4. 从本地 Web 的设置页查看远程连接状态。Edge 第一次启动从环境配置初始化，后续远程连接设置以 Edge 本地保存的配置为准。在设置页保存修改即可让 Agent 重连。
 

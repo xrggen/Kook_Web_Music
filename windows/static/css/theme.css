@@ -1,4 +1,13 @@
 /* KOOK Music shared theme layer. Loaded by app-ui.js after legacy styles. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+html[data-theme-transition="reveal-dark"]::view-transition-new(root),
+html[data-theme-transition="collapse-dark"]::view-transition-old(root) { z-index: 2; }
+html[data-theme-transition="reveal-dark"]::view-transition-old(root),
+html[data-theme-transition="collapse-dark"]::view-transition-new(root) { z-index: 1; }
 
 .theme-choice-group {
     display: inline-grid;

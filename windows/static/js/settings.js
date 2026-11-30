@@ -30,9 +30,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     themeOptions.forEach(option => {
-        option.addEventListener('change', () => {
+        option.addEventListener('change', async () => {
             if (!option.checked) return;
-            const preferences = window.KookUI?.setPreference?.('theme', option.value);
+            const preferences = await (window.KookUI?.setThemePreference?.(option.value, option.closest('label'))
+                || window.KookUI?.setPreference?.('theme', option.value));
             const labels = {
                 dark: '已切换为深色模式',
                 light: '已切换为浅色模式',

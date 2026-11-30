@@ -14,6 +14,21 @@ LOGGER = logging.getLogger(__name__)
 
 def register_edge_management(app, supervisor: EdgeAgentSupervisor, config_store: EdgeConfigStore, secret_store: EdgeSecretStore, edge_dir: Path) -> None:
     bp = Blueprint("edge_management", __name__)
+    local_settings = app.extensions.get("v3_local_settings")
+
+    if local_settings is not None:
+        @bp.get("/api/admin/edge/local-settings")
+        def get_local_settings():
+            return jsonify({"success": True, **local_settings.public_state()})
+
+        @bp.patch("/api/admin/edge/local-settings")
+        def update_local_settings():
+            payload = request.get_json(silent=True)
+            try:
+                result = local_settings.update(payload)
+            except (TypeError, ValueError) as exc:
+                return jsonify({"success": False, "error": str(exc)}), 400
+            return jsonify({"success": True, **result})
 
     @bp.get("/api/admin/edge/config")
     def get_config():

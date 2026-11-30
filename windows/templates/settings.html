@@ -10,7 +10,7 @@
     <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
     {% include '_app_early_ui.html' %}
 </head>
-<body class="app-page settings-page">
+<body class="app-page settings-page"{% if deployment_role|default('') == 'edge' %} data-edge-desktop="v3"{% endif %}>
     <div class="music-app-shell">
         {% set active_page = 'settings' %}
         {% set sidebar_title = '设置' %}

@@ -23,7 +23,7 @@ def _platform_dir() -> Path:
     return (ROOT / ("windows" if sys.platform == "win32" else "Ubuntu")).resolve()
 
 
-def _load_configuration(platform_dir: Path) -> None:
+def _load_configuration(platform_dir: Path):
     load_dotenv(platform_dir / ".env", override=False)
     edge_env = Path(os.environ.get("EDGE_ENV_FILE", EDGE_DIR / ".env")).expanduser()
     if not edge_env.is_absolute():
@@ -36,13 +36,20 @@ def _load_configuration(platform_dir: Path) -> None:
     os.environ["PORT"] = os.environ["EDGE_LOCAL_PORT"]
     os.environ.setdefault("AUTH_COOKIE_SECURE", "false")
     os.environ.setdefault("AUTH_TRUST_PROXY_HEADERS", "false")
+    if sys.platform == "win32":
+        from edge.local_settings import LocalSettingsStore
+
+        local_settings = LocalSettingsStore()
+        local_settings.apply_to_environment()
+        return local_settings
+    return None
 
 
 def main() -> None:
     platform_dir = _platform_dir()
     if not platform_dir.is_dir():
         raise RuntimeError(f"platform directory not found: {platform_dir}")
-    _load_configuration(platform_dir)
+    local_settings = _load_configuration(platform_dir)
 
     platform_text = str(platform_dir)
     if platform_text not in sys.path:
@@ -71,6 +78,9 @@ def main() -> None:
         application.jinja_loader,
     ])
     application.jinja_env.globals["deployment_role"] = "edge"
+    application.jinja_env.globals["desktop_config_available"] = local_settings is not None
+    if local_settings is not None:
+        application.extensions["v3_local_settings"] = local_settings
 
     runtime_health.mark_supervisor_ready()
     platform_run._start_watchdog_once()

@@ -7,6 +7,7 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 | 需求 | 启动入口 | 接下来读 |
 | --- | --- | --- |
 | 在 Windows 上运行机器人和本地控制台 | `python windows/run.py` | [Windows 快速启动](windows/README.md) |
+| 试用 V3 Windows Edge 应用窗口 | 先运行 `python edge/run.py`，再打开 `desktop/client.pyw` | [首轮客户端说明](desktop/README.md) |
 | 在 Ubuntu 上运行机器人和本地控制台 | `python3 Ubuntu/run.py` | [Ubuntu 快速启动](Ubuntu/README.md) |
 | 公网控制，家里或局域网的机器负责播放 | 云服务器运行 `cloud/run.py`，播放机运行 `edge/run.py` | [Cloud / Edge 部署](docs/cloud-edge-deployment.md) |
 | 从微信小程序控制机器人 | 把 `wechat-miniapp/` 装配到宿主小程序，连接 Cloud HTTPS | [小程序集成](wechat-miniapp/README.md) |
@@ -17,7 +18,7 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 
 1. 在 KOOK 创建机器人并邀请到目标服务器，给它进入目标语音频道和播放所需的权限。
 2. 按平台指南准备 Python 3.10+、系统 Node.js 20+、npm 和 FFmpeg。网易云和 QQ 各用一个全局安装的 Node API，Bilibili 由 Python 适配器访问。
-3. 从对应平台的 `.env.example` 建立本地 `.env`，填入 `BOT_TOKEN` 及机器人指令允许的服务器、频道或用户 ID。按表格选择入口启动。
+3. 传统单机与 Cloud 部署从对应平台的 `.env.example` 建立本地 `.env`。V3 Windows Edge 可先启动后登录本地控制台，在“设置 → 机器人与媒体配置”填写 `BOT_TOKEN` 和指令白名单；保存后重启 Edge 生效。按表格选择入口启动。
 4. 在播放机访问 [本地控制台](http://127.0.0.1:18473/)。用首次启动生成的管理员凭据登录并改密。选择服务器和语音频道，搜索一首歌加入队列。
 5. 远程模式还需在 Cloud 的 `/healthz` 确认 `edge_connected: true`。**同一播放机只启动一个运行入口。** Edge 也提供本地控制台和 Bot。
 

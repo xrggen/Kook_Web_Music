@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, redirect, url_for
+from flask import Flask, render_template, request, jsonify, redirect, url_for, current_app
 import os
 import json
 import asyncio
@@ -227,7 +227,7 @@ async def on_song_start(play_info: kookvoice.PlayInfo):
 # 强制验证Token有效性
 async def verify_token() -> bool:
     if not BOT_TOKEN:
-        logger.error("未配置BOT_TOKEN，请先运行 create_env.py")
+        logger.error("未配置BOT_TOKEN；V3 Edge 可在本地设置中填写，其他入口请检查运行配置")
         return False
     try:
         response = await bot.client.gate.request('GET', 'guild/list')
@@ -1623,7 +1623,7 @@ def debug():
 
 
 def healthz():
-    return jsonify({"status": "ok"})
+    return jsonify({"status": "ok", "role": current_app.jinja_env.globals.get("deployment_role", "standalone")})
 
 
 def create_app(start_bot=True):

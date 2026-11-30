@@ -71,6 +71,8 @@
         root.dataset.uiTheme = preferences.resolvedTheme;
         root.dataset.bsTheme = preferences.resolvedTheme;
         root.style.colorScheme = preferences.resolvedTheme;
+        const themeColor = document.querySelector('meta[name="theme-color"]');
+        if (themeColor) themeColor.content = preferences.resolvedTheme === 'light' ? '#f4f6fa' : '#0d0f12';
         window.dispatchEvent(new CustomEvent('kookui:preferences-changed', { detail: preferences }));
         return preferences;
     }
@@ -90,6 +92,43 @@
             console.warn('无法保存界面偏好:', error);
         }
         return applyPreferences();
+    }
+
+    async function setThemePreference(value, origin) {
+        const next = ['dark', 'light', 'system'].includes(value) ? value : 'dark';
+        const before = getPreferences();
+        const resolved = resolveTheme(next);
+        const reduceMotion = before.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+        const root = document.documentElement;
+        if (resolved === before.resolvedTheme || reduceMotion || !origin ||
+            typeof document.startViewTransition !== 'function' || root.dataset.themeTransition) {
+            return setPreference('theme', next);
+        }
+
+        const bounds = origin.getBoundingClientRect();
+        const x = bounds.left + bounds.width / 2;
+        const y = bounds.top + bounds.height / 2;
+        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) + 2;
+        const revealDark = resolved === 'dark';
+        root.dataset.themeTransition = revealDark ? 'reveal-dark' : 'collapse-dark';
+        const transition = document.startViewTransition(() => setPreference('theme', next));
+        try {
+            await transition.ready;
+            await root.animate(
+                { clipPath: revealDark
+                    ? [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`]
+                    : [`circle(${radius}px at ${x}px ${y}px)`, `circle(0 at ${x}px ${y}px)`] },
+                { duration: 520, easing: 'cubic-bezier(.22, 1, .36, 1)',
+                    fill: 'both', pseudoElement: revealDark
+                        ? '::view-transition-new(root)' : '::view-transition-old(root)' }
+            ).finished;
+        } catch (error) {
+            transition.skipTransition?.();
+        } finally {
+            await transition.finished.catch(() => {});
+            delete root.dataset.themeTransition;
+        }
+        return getPreferences();
     }
 
     function resetPreferences() {
@@ -146,6 +185,7 @@
         getPreferences,
         applyPreferences,
         setPreference,
+        setThemePreference,
         resetPreferences,
         refreshSidebarHealth
     };

@@ -11,7 +11,7 @@
     <link href="{{ url_for('static', filename='css/dashboard.css', v='3.1') }}" rel="stylesheet">
     {% include '_app_early_ui.html' %}
 </head>
-<body class="dashboard-page">
+<body class="dashboard-page"{% if deployment_role|default('') == 'edge' %} data-edge-desktop="v3"{% endif %}>
     <div class="music-app-shell">
         {% set active_page = 'play' %}
         {% include '_app_sidebar.html' %}
@@ -67,6 +67,11 @@
                 </div>
 
                 <div class="topbar-actions">
+                    {% if deployment_role|default('') == 'edge' and current_user and current_user.role == 'admin' %}
+                    <a class="v3-connection-pill" id="v3-cloud-status" href="/settings" data-state="connecting" aria-label="Cloud 连接状态：读取中">
+                        <span class="dot" aria-hidden="true"></span><span class="v3-connection-label">Cloud 读取中</span>
+                    </a>
+                    {% endif %}
                     <span class="bot-status" title="绿色表示已选择可控制的频道">
                         <span class="target-status-dot" id="target-status-dot"></span>
                         <span>控制目标</span>
@@ -232,5 +237,6 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script src="{{ url_for('static', filename='js/dashboard.js', v='3.0') }}"></script>
     <script src="{{ url_for('static', filename='js/dashboard-ui.js', v='1.0') }}"></script>
+    {% if deployment_role|default('') == 'edge' %}<script src="/edge-static/desktop-status.js?v=1.0"></script>{% endif %}
 </body>
 </html>

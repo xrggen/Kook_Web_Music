@@ -1,6 +1,6 @@
 # V3 Windows Edge 桌面界面规划
 
-本方案对应 `kookmusic-v3` 的目标桌面应用，现阶段是设计与交互预览，尚未接入运行时。**产品视觉与 Cloud 控制台一致**：同一品牌、深浅主题、紫色强调色和页面组件。窗口结构、入场、弹层和主题切换动效参照 [ScreenShare-MainTask 的 Windows 客户端](https://github.com/xrggen/gen_ScreenShare)。可直接打开 [交互原型](prototypes/v3-windows-edge.html) 检视布局、主题、播放控件和故障状态；原型只含虚构演示数据，不发网络请求。
+本方案对应 `kookmusic-v3` 的目标桌面应用。首轮实现已接入现有 Edge 控制台，后续仍按本文迭代。**产品视觉与 Cloud 控制台一致**：同一品牌、深浅主题、紫色强调色和页面组件。窗口结构、入场、弹层和主题切换动效参照 [ScreenShare-MainTask 的 Windows 客户端](https://github.com/xrggen/gen_ScreenShare)。可直接打开 [交互原型](prototypes/v3-windows-edge.html) 检视目标布局、主题、播放控件和故障状态；原型只含虚构演示数据，不发网络请求。
 
 ## 对标依据与取舍
 
@@ -108,4 +108,4 @@ ScreenShare 当前实现使用 `cubic-bezier(0.22, 1, 0.36, 1)`、约 `150ms` �
 4. 在默认深色、浅色、`100%/125%/150%` 缩放、`1040×640`、窄窗口、触控和减少动画模式下做实际界面验收。无动画时操作与状态应完全等价。
 5. 安装包验收包含首次启动、关闭行为、托盘模式、更新和卸载后的用户数据边界。实现结果再回写 [桌面应用评估](desktop-app-feasibility.md) 和 [界面约定](ui.md)。
 
-当前仓库只有 V2 的网页和 V3 设计文档；本文件与原型不表示桌面应用已实现。
+当前已实现 Edge 应用窗口入口、沿用真实播放页的桌面入场/主题动效、Cloud 连接状态，以及登录后的 Bot Token、白名单、媒体路径配置。首轮窗口需先启动 Edge 服务；Guardian、三进程、三平台内建和安装包仍待实施。实际启动方式见 [首轮客户端](../desktop/README.md)。

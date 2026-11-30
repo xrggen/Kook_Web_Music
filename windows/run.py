@@ -294,6 +294,11 @@ def _system_node_environment(api_dir, port, package_name):
         return None
 
     child_env = os.environ.copy()
+    for secret_name in (
+        "BOT_TOKEN", "SECRET_KEY", "EDGE_AGENT_TOKEN", "INITIAL_ADMIN_PASSWORD",
+        "WECHAT_MINIAPP_APP_SECRET",
+    ):
+        child_env.pop(secret_name, None)
     child_env["PORT"] = str(port)
     child_env["HOST"] = "127.0.0.1"
     child_env["PATH"] = _system_node_path()

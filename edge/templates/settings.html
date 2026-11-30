@@ -10,7 +10,7 @@
     <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
     {% include '_app_early_ui.html' %}
 </head>
-<body class="app-page settings-page">
+<body class="app-page settings-page" data-edge-desktop="v3">
 <div class="music-app-shell">
     {% set active_page = 'settings' %}
     {% set sidebar_title = '设置' %}
@@ -34,6 +34,30 @@
 
         <div class="page-content settings-layout">
             <div class="settings-stack">
+                {% if desktop_config_available|default(false) %}
+                <section class="surface-panel">
+                    <div class="surface-heading"><div><span class="page-eyebrow">LOCAL SERVICE</span><h2>机器人与媒体配置</h2><p>保存后重启 Edge 服务生效。Bot Token 只接受新值，不回显或写入浏览器存储。</p></div></div>
+                    <div class="surface-body">
+                        <div class="setting-row">
+                            <div class="setting-copy"><strong>KOOK Bot Token</strong><span id="edge-bot-token-state">正在读取配置状态</span></div>
+                            <input class="form-control" id="edge-bot-token" type="password" autocomplete="new-password" spellcheck="false" maxlength="512" placeholder="留空表示不修改" style="max-width:310px;">
+                        </div>
+                        <div class="row g-3 mt-1">
+                            <div class="col-12"><label class="form-label small" for="edge-allow-guilds">允许的服务器 ID</label><input class="form-control" id="edge-allow-guilds" autocomplete="off" spellcheck="false" placeholder="逗号分隔；留空表示该维度不限制"></div>
+                            <div class="col-12"><label class="form-label small" for="edge-allow-channels">允许的频道 ID</label><input class="form-control" id="edge-allow-channels" autocomplete="off" spellcheck="false" placeholder="逗号分隔"></div>
+                            <div class="col-12"><label class="form-label small" for="edge-allow-users">允许的用户 ID</label><input class="form-control" id="edge-allow-users" autocomplete="off" spellcheck="false" placeholder="逗号分隔"></div>
+                            <div class="col-12"><label class="form-label small" for="edge-ffmpeg-path">FFmpeg 路径</label><input class="form-control" id="edge-ffmpeg-path" autocomplete="off" spellcheck="false" placeholder="留空自动查找"></div>
+                            <div class="col-12"><label class="form-label small" for="edge-ffprobe-path">FFprobe 路径</label><input class="form-control" id="edge-ffprobe-path" autocomplete="off" spellcheck="false" placeholder="留空自动查找"></div>
+                        </div>
+                        <div class="setting-row mt-3">
+                            <div class="setting-copy"><strong>允许所有 KOOK 用户控制</strong><span>只有三个白名单均为空时此选项才会放开全部指令；默认关闭。</span></div>
+                            <label class="switch-control"><input type="checkbox" id="edge-bot-unrestricted"><span aria-hidden="true"></span></label>
+                        </div>
+                        <button class="app-header-button primary mt-3" id="edge-local-save" type="button"><i class="bi bi-save2"></i><span>保存本地配置</span></button>
+                        <div id="edge-local-message" class="muted-copy mt-2" role="status" aria-live="polite"></div>
+                    </div>
+                </section>
+                {% endif %}
                 <section class="surface-panel">
                     <div class="surface-heading"><div><span class="page-eyebrow">REMOTE CONTROL</span><h2>远程控制节点</h2><p>Edge 主动连接 Cloud。任意时刻只维持一条 WSS，当前端口失败时自动在端口池内切换。</p></div></div>
                     <div class="surface-body">

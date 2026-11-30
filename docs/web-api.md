@@ -208,6 +208,8 @@ POST / PUT / PATCH / DELETE
 
 ## 状态与运维
 
+V3 Windows Edge 管理员可使用 `GET` 与 `PATCH /api/admin/edge/local-settings` 读取和修改本地 Bot/媒体配置。写入体支持 `bot_token`、`ALLOWGROUP`、`ALLOWCHANNEL`、`ALLOWUSER`、`BOT_ALLOW_UNRESTRICTED`、`FFMPEG_PATH`、`FFPROBE_PATH`；`bot_token` 留空或省略表示保持原值。响应只含非敏感设置和 `bot_token_configured` 布尔值，不返回 Token。写接口使用现有 Session、管理员权限及 CSRF 校验。保存后的 Bot、白名单和媒体设置需要重启 Edge 生效；Cloud/Agent 设置继续使用 `/api/admin/edge/config` 与 `/api/admin/edge/token`。
+
 以下均为 Admin only：
 
 - `GET /api/stats`：播放数量与组件摘要。
