@@ -1,64 +1,70 @@
-# V3 音乐 API 组件随应用交付评估
+# V3 三平台能力内建评估
 
-本评估面向 Windows Edge 桌面应用，基于 `kookmusic-v3` 的现有代码与本机已安装的两个**指定版本** npm 包。这里的“融进应用”定义为：用户安装一个安装包，由桌面应用管理全部音乐 API 运行时和进程；不要求 Python 与 Node 共用一个操作系统进程。当前仅形成设计，没有创建构建产物或修改现有运行实例。
+本文件定义 `kookmusic-v3` 的**目标架构**，并记录从当前 `main` 代码迁移的范围。目标产品是“具备网易云音乐、QQ 音乐和 Bilibili 能力的 Windows Edge 桌面应用”：用户启动一个应用，搜索、登录、歌单、取链和播放都由应用自身完成。网易云、QQ 不再由启动脚本拉起独立的本地 HTTP API 服务；`18474`、`18475` 不再是 V3 的运行端口。应用为桌面界面和 Cloud 控制保留受鉴权保护的本地 Web 入口 `18473`，KOOK Bot 与播放器仍由同一业务后端管理。
 
-## 结论与取舍
+## 结论
 
-**建议作为 V3 的目标方案。** 在安装包中放一份应用专用 Node 运行时、`NeteaseCloudMusicApi@4.25.0`、`@sansenjian/qq-music-api@2.3.1` 及其经锁定的传递依赖，运行时不再调用系统 `npm root --global` 或要求用户手工全局安装。两个 API 仍各自运行在受控的本地后台进程中，Python 业务适配器及现有 HTTP 接口可基本保留。Bilibili 已由 Python 直接访问，不需要第三个 Node 组件。构建机继续遵守共享 `env` 依赖与缓存约定；依赖只进入安装工件，不进入 Git 仓库。
-
-这会改变 V2 用户指定的“系统 Node/npm”运行方式，故 **V3 安装版** 与 **现有 CLI 版** 应有明确模式边界。CLI 保持系统 Node 兼容，V3 安装版默认只使用自身经校验的组件，不因包缺失回退到未知系统全局包。Node 组件内置后，FFmpeg 与 WebView2 是否内置仍是单独的安装决策，不能据此宣称整个应用已经完全免前置依赖。
-
-| 方案 | 用户侧依赖 | 风险与判断 |
-| --- | --- | --- |
-| **一份安装包 + 应用专用 Node + 两个 API 子进程** | 不需用户安装 Node/npm/API 包 | 推荐。保留现有 Python 调用边界，组件版本固定，子进程故障可独立恢复；仍需检查端口、状态写入和许可。 |
-| 一个 Node 子进程同时承载网易云与 QQ | 同上 | 可做后续优化。要写联合启动器，核对 Express/Koa 路由、全局变量、端口与退出行为；减少一个进程不足以抵消首版兼容风险。 |
-| Node SEA，把每个 API 做成独立 EXE | 同上 | 可探索。Node 官方 SEA 当前要求将依赖整理为单个入口脚本，资源和动态文件访问需特殊处理；两套上游项目均有文件读取/写入，首版不选。[Node SEA 文档](https://nodejs.org/docs/latest-v24.x/api/single-executable-applications.html)。 |
-| Node C++ 嵌入 Python/GUI 进程，或把两套 API 重写为 Python | 表面上可减少子进程 | 不建议当前版本。Node 嵌入接口涉及 V8/进程状态，官方提示主要版本间可能有破坏性变化；重写则需长期追随音乐平台协议。[Node 嵌入接口文档](https://nodejs.org/docs/latest-v24.x/api/embedding.html)。 |
-
-## 当前三平台边界
-
-| 平台 | 当前实现 | 安装版建议 |
-| --- | --- | --- |
-| 网易云 | `windows/utils.py`、`windows/account_api.py` 经 `127.0.0.1:18474` 调用全局 Node 包；`windows/run.py` 启动其 `app.js` | 固定版本 API 随安装包交付，仍用 18474 与 Python 适配器；API 进程由应用持有。 |
-| QQ | `windows/qq_utils.py`、`windows/qq_account_api.py` 经 `127.0.0.1:18475` 调用全局 Node 包；`windows/run.py` 加载其 `dist/app.js` | 固定版本 API 随安装包交付，仍用 18475 与 Python 适配器；账号状态留在用户数据目录。 |
-| Bilibili | `windows/bili_utils.py` 通过 Python `requests` 调用上游接口 | 随 Python 冻结包交付，无独立 API 进程。 |
-
-本机包的 `package.json` 声明：网易云 4.25.0 有 13 个直接依赖，QQ 2.3.1 有 6 个直接依赖；两包都声明 MIT。此处没有完成传递依赖许可证或漏洞审计，不能仅凭顶层许可证批准发行。[网易云 npm 包](https://www.npmjs.com/package/NeteaseCloudMusicApi)、[QQ npm 包](https://www.npmjs.com/package/%40sansenjian/qq-music-api)。
+**原则上可行，但属于平台适配层重构，需用原型和真实操作验证。** 推荐将三平台统一接入应用内部的 Python `MusicProvider` 接口：Bilibili 提取现有实现，QQ 复用已有的 Python 签名请求与凭据续期，网易云按本项目实际用到的功能迁移协议、加密和响应转换。业务层直接调用提供者对象，不向本机 Node HTTP 服务再发一次请求。完成后 V3 运行时无需 Node/npm 或两个 npm API 包；安装包也无需携带它们。当前 `main` 的 CLI 行为保持原样，直到 V3 的三平台功能全部通过验收。
 
 ```mermaid
 flowchart LR
-    Installer["一个 Windows 安装包"] --> GUI["KookMusic.exe：窗口"]
-    Installer --> Edge["Edge 后台：Flask / Bot / Cloud Agent"]
-    Installer --> Runtime["专用 Node 运行时：一份"]
-    Installer --> Packages["固定版本网易云与 QQ API"]
-    GUI -->|127.0.0.1:18473| Edge
-    Edge -->|127.0.0.1:18474| N["网易云 API 子进程"]
-    Edge -->|127.0.0.1:18475| Q["QQ API 子进程"]
-    Runtime --> N
-    Runtime --> Q
-    Packages --> N
-    Packages --> Q
-    Edge --> B["Bilibili Python 适配器"]
-    N & Q & B --> Upstream["各音乐平台"]
+    UI["桌面窗口 / 本地 Web"] --> Service["应用服务层：统一搜索、账号、队列"]
+    Bot["KOOK 指令"] --> Service
+    Cloud["Cloud 控制请求"] --> Service
+    Service --> Registry["ProviderRegistry / 能力与错误模型"]
+    Registry --> N["NetEaseProvider：Python"]
+    Registry --> Q["QQProvider：Python"]
+    Registry --> B["BiliProvider：Python"]
+    N & Q & B -->|HTTPS| Upstream["各平台上游接口"]
+    Service --> Player["频道会话 / FFmpeg / KOOK RTP"]
+    Store["用户数据：登录态与设置"] --> Registry
 ```
 
-“一个安装包”不等于“一个进程”。保持两个 Node 服务可复用现有接口和故障隔离；安装器内只有一份 Node 可执行文件。应用专用可执行文件应使用独立映像名，并在隔离 Windows 环境验证：其他应用按 `node.exe` 批量结束进程时，KOOK Music API 不受影响。详见 [V3 桌面应用评估中的进程隔离](desktop-app-feasibility.md#与其他应用的-node-进程隔离)。
+“内建”指平台能力属于应用服务层，而非只把 Node 可执行文件和 npm 包装进安装器。桌面 GUI 与业务后端是否分成两个应用进程属于窗口生命周期设计；无论如何，**不能再有独立的网易云或 QQ 本地 API 服务进程**。现有 Web、KOOK、Cloud 的业务协议应由应用服务层统一承接。
 
-## 实施前必须解决的兼容点
+## 现有能力与迁移范围
 
-1. **运行模式与路径。** `windows/run.py` 当前以系统 `PATH` 查找 Node/npm、检查全局模块并拒绝项目内 `node_modules`。安装版需要从可信的应用资源清单解析专用运行时和包路径；现有 CLI 模式继续走系统分支。不能仅修改 `PATH` 来伪装成系统全局包，也不能在用户机器运行 `npm install --global`。
-2. **组件写入。** 指定版本网易云 `app.js` / `generateConfig.js` 在操作系统临时目录写 `anonymous_token`；QQ 的 `dist/config/service-config.js` 在默认配置缺失或损坏时会向包目录写 `service-config.json`。安装目录应视作只读，匿名状态和配置应迁到应用用户数据目录；不能把运行时产生的凭据写入共享临时文件名或发行包。改动应以可审计的小补丁/受控 fork 管理，不直接修改共享全局包，也不复制用户 Cookie。
-3. **依赖与资源。** 用固定版本、锁文件和完整性校验生成安装输入，打包所需 JS、静态资源与许可文件。构建依赖应复用共享 `env` 缓存并登记库存；源码仓库不提交 `node_modules`。npm 的锁文件与 `npm ci` 支持复现依赖树，但仍需检查包内动态加载和运行时文件路径。[npm 锁文件](https://docs.npmjs.com/files/package-lock.json.html/)、[npm ci](https://docs.npmjs.com/cli/v11/commands/npm-ci/)。
-4. **进程与安全。** 后台按 PID、启动时间、可执行文件路径及实例标识管理自己的子进程；未知端口占用者只报错。两个 API 只绑定 `127.0.0.1`；评估是否为本地调用加入每次启动的访问凭据或使用受限 IPC。检查上游 API 是否会自动输出账号参数；日志须脱敏且写入用户数据目录。
-5. **升级与许可。** Node 与两套 API 作为安装包的一部分独立于系统版本更新；每次升级要回归三个平台的搜索、取链、登录态和播放。收集 Node、所有 npm 传递依赖和拟附带媒体组件的许可文本及安全公告，不用 `npm audit fix` 在发行工件上临时改版本。[Node 许可文件](https://github.com/nodejs/node/blob/main/LICENSE)、[npm 审计说明](https://docs.npmjs.com/getting-started/running-a-security-audit/)。
+| 平台 | 已有 Python 能力 | 仍依赖 Node API 的主要范围 | V3 改造重点 |
+| --- | --- | --- | --- |
+| Bilibili | `bili_utils.py` 已实现搜索、BV/分 P、收藏夹、二维码登录、DASH 取链 | 无 | 抽成提供者，实现统一结果/错误/健康状态，不改变现有账号语义。 |
+| QQ 音乐 | `qq_utils.py` 已直接签名请求公开歌单；`qq_credential.py` 已直接处理凭据续期 | 搜索、播放 URL、部分歌单回退、二维码登录、用户资料和歌单 | 将剩余调用迁为受控 Python 请求，保留现有 Cookie 与凭据续期语义。 |
+| 网易云音乐 | `utils.py`、`account_api.py` 已有参数校验、结果归一、Cookie 管理及队列延迟取链 | 搜索、取链、歌单、用户资料/歌单、二维码与手机登录等 | 迁移本项目实际使用的协议、签名/加密与账号流程，工作量最大。 |
 
-## 最小验证门槛
+当前 `windows/run.py` 启动两套 Node API，`edge/run.py` 调用其启动函数；`config.py` 将 Python 请求指向 `127.0.0.1:18474/18475`。除 `utils.py`、`qq_utils.py`、`account_api.py`、`qq_account_api.py` 外，`app.py` 以及旧登录辅助模块也直接请求这些地址。迁移时必须逐一替换，不能只删除 `run.py` 中的启动命令。Windows 与 Ubuntu 有镜像实现；可把平台无关的提供者代码放入 `shared/providers/`，让两个平台使用同一实现，按项目规则验证平台同步。
 
-- 在干净 Windows 测试环境中，不预装 Node/npm/两套 API，也能安装并启动 V3；同时确认安装目录只读时三平台搜索、账号状态、取链与播放可用。
-- 进程清单显示 KOOK 专用的 Node 映像名；关闭、崩溃恢复、看门狗重启、升级、卸载后没有遗留子进程或端口。外部批量结束普通 `node.exe` 的测试只在隔离环境进行。
-- 验证 Cloud 连接、KOOK `/ping`、Web 登录和静态资源、Bilibili、网易云与 QQ 的代表性操作；安装版运行时不得调用系统 `npm root --global`，也不得将真实凭据、数据库或日志包含在工件中。
-- 发布前保存依赖清单、各版本哈希和许可归属；执行源码与工件安全扫描。WebView2、FFmpeg 的交付模式、安装包签名与最终大小在真实构建后再确认。
+## 应用内接口
 
-## 评估范围
+提供者由应用在启动时注册，业务层通过明确的方法调用。统一的数据模型至少覆盖 `Track`、`Playlist`、`AccountStatus`、`PlayableMedia` 与分页信息；平台原始响应留在提供者边界内。提供者按能力声明支持的操作，而不是让所有平台假装支持完全相同的登录方式。
 
-已静态审阅本仓库的启动与三平台适配代码，以及本机共享 npm 根中两个指定版本包的**公开代码和包元数据**；未读取任何项目凭据或用户运行数据。没有新增或安装依赖，没有运行打包、许可证全量扫描或干净环境验收。因此结论为“推荐实施且边界清晰”，不是已完成的内置 API 版本。
+| 能力 | 行为边界 |
+| --- | --- |
+| 搜索与歌单 | 限定查询长度、页数和结果数；统一标题、作者、封面、平台 ID；歌单可分批导入。 |
+| 取链与播放 | 保留队列中的延迟标记，在接近播放时解析短时效 URL；媒体 URL 只交给 FFmpeg 参数数组，不出现在标题或公开日志。 |
+| 账号 | 每个平台保留自己的扫码/验证码/手工登录方式；凭据只在用户数据目录中读写，不交给界面或 Cloud；QQ 续期逻辑保持进程内互斥。 |
+| 错误与健康 | 明确区分未登录、内容不可用、限流、上游故障、网络超时和实现故障；前端显示平台级状态，日志关联一次用户操作到上游请求。 |
+| 并发 | 带超时的上游 I/O 不阻塞 KOOK 事件循环；对同账号的登录与刷新进行串行化，限制批量歌单请求并发量。 |
+
+## 迁移顺序与验收
+
+1. **建立契约。** 用现有三平台操作形成脱敏的输入/输出契约和错误分类，在 Windows、Ubuntu 共用提供者接口。现有 Web 路由与 KOOK 指令暂不改对外形状。
+2. **先接 Bilibili。** 将已在 Python 的 Bilibili 实现接入提供者接口，验证搜索、收藏夹、二维码、DASH 和播放。这个阶段验证应用服务层的边界。
+3. **再接 QQ。** 复用现有 Python 签名歌单和凭据续期，迁移剩余搜索、播放、账号与用户歌单能力；以已有登录态的操作序列和无登录公开操作分别验收。
+4. **最后接网易云。** 按实际使用的搜索、歌单、取链、扫码、手机登录、资料等能力逐项迁移，保留上游响应的 Cookie 合并与脱敏规则。加密/签名实现须有独立的已知向量测试，并对上游协议变化建立维护流程。
+5. **切断旧服务。** 搜索全仓库对 `MUSIC_API_BASE`、`QQ_MUSIC_API_BASE`、18474/18475 和两个启动函数的引用；确认 V3 启动不调用 `node`、`npm` 或 `subprocess.Popen` 创建音乐 API 服务。无系统 Node 的干净 Windows 环境应能完成三平台代表性操作。
+
+离线契约测试只能证明适配器的输入输出与已知协议样本一致；最终还需在隔离环境用合法测试账号验证实际登录、搜索、取链、播放、KOOK `/ping`、Cloud 连接和故障恢复。真实凭据不得进入仓库、工件、测试输出或截图。上游服务变化会影响非官方适配代码，发布验收必须覆盖三平台，不以“应用已启动”代替功能验收。
+
+## 其他技术路径的判断
+
+在安装包中附带 Node 与两套 API，即使隐藏进程和命令窗口，仍保留了两个本地服务及其端口，**不符合本次目标**。Node 官方的 [单可执行文件方案](https://nodejs.org/docs/latest-v24.x/api/single-executable-applications.html)解决的是 Node 程序分发，不能自然变成 Python 应用内部的三平台提供者；[Node C++ 嵌入接口](https://nodejs.org/docs/latest-v24.x/api/embedding.html)则引入 V8、进程状态和版本兼容负担。本项目已有 Bilibili 与一部分 QQ 的 Python 实现，因此应用内 Python 提供者是更直接的长期架构。这是基于现有代码的工程判断，仍需通过网易云和 QQ 的原型验证工作量。
+
+## 安全和安装包影响
+
+- V3 完成后不再开放 18474/18475 两个本地 API 端口，减少本机其他程序直接调用音乐 API 的入口；仍需保护 18473 上现有鉴权、CSRF、权限和 Cloud 路由。
+- 平台请求只连接经明确允许的上游地址，设置超时、响应大小和重定向边界；Cookie、令牌及签名媒体 URL 不进日志。账号数据位于可写的用户数据目录，安装器和 Git 仓库不包含它们。
+- 安装包依赖缩减为冻结的 Python 应用、Web 资源，以及仍待决定交付方式的 FFmpeg 与 WebView2；不再需要 Node/npm 包许可清单，但若移植第三方代码，应核对原代码及新增 Python 依赖的许可和更新责任。
+- 开发和构建依赖继续遵守本机共享 `env` 规则；只有需要新增兼容依赖时才从共享缓存安装并更新库存。当前没有执行安装、打包或迁移用户数据。
+
+## 当前状态
+
+上述内容是 **V3 目标设计和可行性评估**。现有代码仍启动两套 Node API，尚未实现提供者接口，也没有证明网易云和 QQ 的全部协议可由 Python 等价覆盖。实施时应先完成两平台关键接口原型及真实操作验收，再移除旧运行链；不能把“文档已修改”写成“应用已具备三平台内建能力”。
