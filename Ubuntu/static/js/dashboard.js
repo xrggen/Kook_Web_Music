@@ -458,6 +458,8 @@ function bindEvents() {
     document.querySelectorAll('input[name="platform"]').forEach(radio => {
         radio.addEventListener('change', event => {
             currentPlatform = event.target.value;
+            ++searchRequestSequence;
+            setVisible('search-results', false);
             persistPreference('currentPlatform', currentPlatform);
             syncPlatformUI();
         });
@@ -477,14 +479,22 @@ function bindEvents() {
         leaveChannel(event.currentTarget);
     });
 
-    document.getElementById('search-btn').addEventListener('click', event => {
-        searchFromInput(event.currentTarget);
+    const searchInput = document.getElementById('search-input');
+    let composingSearch = false;
+    searchInput.addEventListener('compositionstart', () => { composingSearch = true; });
+    searchInput.addEventListener('compositionend', () => { composingSearch = false; });
+    searchInput.addEventListener('input', () => {
+        ++searchRequestSequence;
+        setVisible('search-results', false);
+        document.getElementById('search-result-count').textContent = '0 首';
     });
-    document.getElementById('search-input').addEventListener('keydown', event => {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            searchFromInput(document.getElementById('search-btn'));
-        }
+    searchInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter' && event.repeat && !event.isComposing && !composingSearch) event.preventDefault();
+    });
+    document.getElementById('music-search-form').addEventListener('submit', event => {
+        event.preventDefault();
+        if (composingSearch) return;
+        return searchFromInput(document.getElementById('search-btn'));
     });
     document.getElementById('playlist-btn').addEventListener('click', event => {
         importPlaylist(event.currentTarget);
@@ -533,13 +543,14 @@ function syncPlatformUI() {
 }
 
 function searchFromInput(button) {
+    if (button?.disabled || button?.dataset.busy === 'true') return;
     const keyword = document.getElementById('search-input').value.trim();
     if (!keyword) {
         showError('请输入歌曲名称或歌手');
         document.getElementById('search-input').focus();
         return;
     }
-    searchMusic(keyword, button);
+    return searchMusic(keyword, button);
 }
 
 async function searchMusic(keyword, button) {
@@ -549,6 +560,9 @@ async function searchMusic(keyword, button) {
 
     const platform = currentPlatform;
     const sequence = ++searchRequestSequence;
+    const isCurrent = () => sequence === searchRequestSequence && platform === currentPlatform &&
+        document.getElementById('search-input').value.trim() === keyword;
+    const searchUrl = `/api/search?keyword=${encodeURIComponent(keyword)}&platform=${encodeURIComponent(platform)}`;
     const resultsBody = document.getElementById('search-results-body');
     setVisible('search-results', true);
     document.getElementById('search-result-count').textContent = '搜索中';
@@ -556,18 +570,22 @@ async function searchMusic(keyword, button) {
     setButtonBusy(button, true, '搜索中');
 
     try {
-        const data = await requestJSON(
-            `/api/search?keyword=${encodeURIComponent(keyword)}&platform=${encodeURIComponent(platform)}`
-        );
-        if (sequence !== searchRequestSequence) {
-            return;
-        }
+        let data = await requestJSON(searchUrl);
+        if (!isCurrent()) return;
         if (!data.success) {
             throw new Error(data.error || '搜索失败');
         }
+        // Bilibili's keyword search can return an empty first response for an
+        // exact BV ID. Confirm once using the same read, never replay a write.
+        if (platform === 'bili' && /^BV[0-9A-Za-z]{10}$/i.test(keyword) && Array.isArray(data.songs) && !data.songs.length) {
+            appendTableMessage(resultsBody, 4, '正在确认 BV 号…', true);
+            data = await requestJSON(searchUrl);
+            if (!isCurrent()) return;
+            if (!data.success) throw new Error(data.error || '搜索失败');
+        }
         displaySearchResults(data.songs || [], platform);
     } catch (error) {
-        if (sequence === searchRequestSequence) {
+        if (isCurrent()) {
             appendTableMessage(resultsBody, 4, '搜索失败，请稍后重试');
             document.getElementById('search-result-count').textContent = '0 首';
             showError(error.message);

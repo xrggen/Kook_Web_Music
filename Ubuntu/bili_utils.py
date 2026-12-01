@@ -395,6 +395,19 @@ def search_bili_music(keyword, limit=10, page=1):
     safe_page = _bounded_int(page, 1, MAX_SEARCH_PAGE)
     if safe_limit is None or safe_page is None:
         return []
+    bvid = _normalize_bvid(keyword)
+    if bvid:
+        if safe_page != 1:
+            return []
+        # An exact video identity must use the details API. Keyword search can
+        # intermittently omit a valid BV ID from its indexed results.
+        info = get_bili_video_info(bvid)
+        if not info:
+            return []
+        return [_normalize_bili_song({
+            "bvid": bvid, "title": info.get("title", ""),
+            "author": info.get("author", ""), "pic": info.get("cover", ""),
+        })]
     params = {
         "search_type": "video",
         "keyword": keyword,

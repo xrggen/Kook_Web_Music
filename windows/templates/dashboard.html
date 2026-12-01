@@ -131,11 +131,11 @@
                             </details>
                         </div>
 
-                        <div class="search-box">
+                        <form class="search-box" id="music-search-form" role="search">
                             <i class="bi bi-search"></i>
                             <input type="search" id="search-input" placeholder="搜索歌曲、歌手、专辑或 BV 号..." autocomplete="off" aria-label="搜索音乐">
-                            <button id="search-btn" type="button"><span>搜索</span><i class="bi bi-arrow-right"></i></button>
-                        </div>
+                            <button id="search-btn" type="submit"><span>搜索</span><i class="bi bi-arrow-right"></i></button>
+                        </form>
 
                         <div class="platform-selector" id="platform-selector" role="radiogroup" aria-label="音乐平台">
                             <input type="radio" name="platform" id="platform-wy" value="wy" checked>
@@ -251,7 +251,7 @@
     <div class="dashboard-toast-container" id="toast-container" aria-live="polite" aria-atomic="true"></div>
 
     <script src="/static/vendor/bootstrap-5.3.0/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='3.2') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='3.3') }}"></script>
     <script src="{{ url_for('static', filename='js/dashboard-ui.js', v='1.2') }}"></script>
     {% if deployment_role|default('') == 'edge' %}<script src="/edge-static/desktop-status.js?v=1.0"></script>{% endif %}
 </body>

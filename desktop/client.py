@@ -227,7 +227,7 @@ def service_environment(data_dir: Path, instance_id: str, port: int) -> dict[str
         "KOOK_MUSIC_INSTANCE_ID": instance_id,
         "KOOK_MUSIC_SKIP_DOTENV": "1",
         "KOOK_MUSIC_PORTABLE_GUARDIAN": "1",
-        "APP_VERSION": "v3.0.0-alpha1.6",
+        "APP_VERSION": "v3.0.0-alpha1.7",
         "EDGE_LOCAL_WEB_HOST": "127.0.0.1",
         "EDGE_LOCAL_PORT": str(port),
         "HOST": "127.0.0.1",
