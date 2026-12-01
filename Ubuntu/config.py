@@ -47,7 +47,7 @@ APP_VERSION = os.environ.get("APP_VERSION", "desktop-ui-v2").strip() or "desktop
 # Windows / Ubuntu 共用同一份配置实现。所有相对路径统一以当前平台目录
 # （windows/ 或 Ubuntu/）为基准，避免快捷方式、计划任务、systemd 或
 # 看门狗重启后因工作目录变化而解析到错误位置。
-current_dir = os.path.dirname(os.path.realpath(__file__))
+current_dir = os.path.realpath(os.environ.get('KOOK_MUSIC_PLATFORM_ASSET_DIR') or os.path.dirname(__file__))
 
 
 def _resolve_project_path(value):
@@ -59,6 +59,11 @@ def _resolve_project_path(value):
 
 def _resolve_media_tool(env_name, windows_executable, posix_executable):
     """解析媒体工具路径，并把 OS 差异收敛在这一处。"""
+    if sys.platform == 'win32' and (getattr(sys, 'frozen', False) or os.environ.get('KOOK_MUSIC_EDGE_LOCAL_OPEN') == '1'):
+        bundled = _resolve_project_path(os.path.join('ffmpeg', 'bin', windows_executable))
+        if not os.path.isfile(bundled):
+            raise FileNotFoundError('客户端内置媒体组件不完整，请重新解压完整程序目录')
+        return bundled
     configured = os.environ.get(env_name, "").strip()
     if configured:
         # 显式配置既支持绝对/项目相对路径，也支持 PATH 中的命令名。

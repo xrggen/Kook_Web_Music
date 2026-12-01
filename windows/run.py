@@ -24,9 +24,11 @@ except ImportError:
 try:
     from .runtime_health import runtime_health
     from .service_watchdog import WatchdogConfig, WatchdogEvaluator
+    from .process_options import background_process_options
 except ImportError:
     from runtime_health import runtime_health
     from service_watchdog import WatchdogConfig, WatchdogEvaluator
+    from process_options import background_process_options
 
 APP_DIR = os.path.realpath(os.environ.get('KOOK_MUSIC_PLATFORM_ASSET_DIR') or os.path.dirname(os.path.realpath(__file__)))
 PROJECT_ROOT = os.path.dirname(APP_DIR)
@@ -167,6 +169,7 @@ def _system_node_version():
             text=True,
             timeout=5,
             check=True,
+            **background_process_options(),
         )
         version = result.stdout.strip().lstrip("v")
         return version, int(version.split(".", 1)[0])
@@ -191,6 +194,7 @@ def _system_node_modules():
             text=True,
             timeout=10,
             check=True,
+            **background_process_options(),
         )
         module_root = os.path.realpath(result.stdout.strip())
     except (OSError, subprocess.SubprocessError) as exc:
@@ -364,6 +368,7 @@ def _kill_port(port: int, expected_dir: str):
             text=True,
             timeout=5,
             errors='replace',
+            **background_process_options(),
         )
         pids = set()
         for line in out.splitlines():
@@ -387,6 +392,7 @@ def _kill_port(port: int, expected_dir: str):
             result = subprocess.run(
                 ['taskkill', '/F', '/PID', str(pid)],
                 capture_output=True, timeout=5,
+                **background_process_options(),
             )
             if result.returncode == 0:
                 logger.info("[端口清理] 已终止端口 %d 上的进程 PID=%s", port, pid)
@@ -492,8 +498,7 @@ def start_music_api():
             env=child_env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
-            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | (subprocess.CREATE_NO_WINDOW
-                if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1' else 0)),
+            **background_process_options(new_process_group=True),
         )
     else:
         _music_api_process = subprocess.Popen(
@@ -611,8 +616,7 @@ def start_qq_music_api():
             env=child_env,
             stdout=log_file,
             stderr=subprocess.STDOUT,
-            creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | (subprocess.CREATE_NO_WINDOW
-                if os.environ.get('KOOK_MUSIC_PORTABLE_GUARDIAN') == '1' else 0)),
+            **background_process_options(new_process_group=True),
         )
     else:
         _qq_music_api_process = subprocess.Popen(
@@ -907,16 +911,11 @@ def _perform_full_restart(reasons):
             type(exec_error).__name__,
         )
         try:
-            creation_flags = (
-                subprocess.CREATE_NEW_PROCESS_GROUP
-                if sys.platform == "win32"
-                else 0
-            )
             subprocess.Popen(
                 command,
                 cwd=APP_DIR,
                 env=environment,
-                creationflags=creation_flags,
+                **background_process_options(new_process_group=True),
                 close_fds=True,
             )
         except Exception as exc:

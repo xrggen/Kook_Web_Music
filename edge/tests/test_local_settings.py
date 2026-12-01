@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import json
 import sys
 import unittest
 from unittest import mock
@@ -9,6 +10,20 @@ from edge import local_settings
 
 
 class LocalSettingsTests(unittest.TestCase):
+    def test_media_paths_cannot_be_changed_through_settings(self):
+        for key in ('FFMPEG_PATH', 'FFPROBE_PATH'):
+            with self.assertRaises(ValueError):
+                local_settings.validate_public({key: 'external.exe'})
+
+    def test_legacy_media_paths_are_ignored_without_rewriting_saved_credentials(self):
+        store = object.__new__(local_settings.LocalSettingsStore)
+        store.settings_path = mock.Mock()
+        store.settings_path.is_file.return_value = True
+        store.settings_path.read_bytes.return_value = b'synthetic encrypted data'
+        legacy = {'FFMPEG_PATH': 'old.exe', 'FFPROBE_PATH': 'old-probe.exe', 'ALLOWGROUP': 'one'}
+        with mock.patch.object(local_settings, '_dpapi', return_value=json.dumps(legacy).encode()):
+            self.assertEqual({'ALLOWGROUP': 'one'}, store._read())
+
     def test_whitelist_and_open_access_require_explicit_valid_values(self):
         with self.assertRaises(ValueError):
             local_settings.validate_public({"ALLOWGROUP": "guild-one,invalid id"})

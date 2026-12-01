@@ -343,11 +343,13 @@ class WatchdogPathTests(unittest.TestCase):
                     mock.patch.object(run, "_system_node_modules", return_value=tempdir),
                     mock.patch.object(run, "_kill_port"),
                     mock.patch.object(run, "_open_private_log"),
-                    mock.patch.object(run.subprocess, "Popen", return_value=process),
+                    mock.patch.object(run.subprocess, "Popen", return_value=process) as popen,
                     mock.patch.object(run.time, "sleep"),
                     mock.patch.object(run.requests, "get", return_value=mock.Mock(status_code=200)) as get,
                 ):
                     starter()
+                    if sys.platform == 'win32':
+                        self.assertEqual(0x08000200, popen.call_args.kwargs['creationflags'])
                     self.assertEqual(1, get.call_count)
                     url = get.call_args.args[0]
                     self.assertTrue(url.startswith("http://127.0.0.1:"))

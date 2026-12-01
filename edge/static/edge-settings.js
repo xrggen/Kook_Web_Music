@@ -47,8 +47,6 @@
         el('edge-allow-guilds').value = cfg.ALLOWGROUP || '';
         el('edge-allow-channels').value = cfg.ALLOWCHANNEL || '';
         el('edge-allow-users').value = cfg.ALLOWUSER || '';
-        el('edge-ffmpeg-path').value = cfg.FFMPEG_PATH || '';
-        el('edge-ffprobe-path').value = cfg.FFPROBE_PATH || '';
         el('edge-bot-unrestricted').checked = Boolean(cfg.BOT_ALLOW_UNRESTRICTED);
         el('edge-bot-token-state').textContent = data.bot_token_configured
             ? '已配置；输入新值可更换，原值不会回显' : '尚未配置';
@@ -142,8 +140,6 @@
                 ALLOWGROUP: el('edge-allow-guilds').value,
                 ALLOWCHANNEL: el('edge-allow-channels').value,
                 ALLOWUSER: el('edge-allow-users').value,
-                FFMPEG_PATH: el('edge-ffmpeg-path').value,
-                FFPROBE_PATH: el('edge-ffprobe-path').value,
                 BOT_ALLOW_UNRESTRICTED: el('edge-bot-unrestricted').checked,
             };
             const token = el('edge-bot-token').value.trim();

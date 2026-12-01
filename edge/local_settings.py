@@ -19,8 +19,8 @@ from pathlib import Path
 
 MANAGED_KEYS = (
     "ALLOWGROUP", "ALLOWCHANNEL", "ALLOWUSER", "BOT_ALLOW_UNRESTRICTED",
-    "FFMPEG_PATH", "FFPROBE_PATH",
 )
+LEGACY_MEDIA_KEYS = frozenset({'FFMPEG_PATH', 'FFPROBE_PATH'})
 ALLOW_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
@@ -93,13 +93,6 @@ def validate_public(payload: dict) -> dict[str, str]:
         if not isinstance(value, bool):
             raise ValueError("BOT_ALLOW_UNRESTRICTED must be boolean")
         result["BOT_ALLOW_UNRESTRICTED"] = "true" if value else "false"
-    for field in ("FFMPEG_PATH", "FFPROBE_PATH"):
-        if field in payload:
-            value = payload[field]
-            if not isinstance(value, str) or len(value) > 512 or any(ord(ch) < 32 for ch in value):
-                raise ValueError(f"{field} is invalid")
-            value = value.strip()
-            result[field] = value
     return result
 
 
@@ -141,7 +134,7 @@ class LocalSettingsStore:
                 "true" if raw["BOT_ALLOW_UNRESTRICTED"].strip().lower() in {"1", "true", "yes", "on"} else "false"
             )
             raw["BOT_TOKEN"] = os.environ.get("BOT_TOKEN", "").strip()
-        if not isinstance(raw, dict) or set(raw) - (set(MANAGED_KEYS) | {"BOT_TOKEN"}):
+        if not isinstance(raw, dict) or set(raw) - (set(MANAGED_KEYS) | LEGACY_MEDIA_KEYS | {"BOT_TOKEN"}):
             raise ValueError("invalid local settings")
         values = {key: value for key, value in raw.items() if key in MANAGED_KEYS}
         if "BOT_ALLOW_UNRESTRICTED" in values:

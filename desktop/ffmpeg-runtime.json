@@ -1,0 +1,70 @@
+{
+  "name": "FFmpeg shared Windows build",
+  "version": "N-120255-g35a6de137a-20250714",
+  "platform": "win32",
+  "architecture": "x64",
+  "component_folder": "N-120255-g35a6de137a-20250714-win64-shared",
+  "source_revision": "https://github.com/FFmpeg/FFmpeg/commit/35a6de137a",
+  "assets": [
+    {
+      "path": "bin/ffmpeg.exe",
+      "bytes": 525312,
+      "sha256": "c2c357536270859a46c142260b118f8b27b0a8202fad9ba7592428107c09e04c"
+    },
+    {
+      "path": "bin/ffprobe.exe",
+      "bytes": 225280,
+      "sha256": "76d6ba2d891c82101495ac66e52e075844ac5bd301dd98d3f447177b64ed3e36"
+    },
+    {
+      "path": "bin/avcodec-62.dll",
+      "bytes": 102438912,
+      "sha256": "576a9ee11d70f34e936d4f063d231d41eb50fd01a7b25b1c0bc51ba782a888b3"
+    },
+    {
+      "path": "bin/avdevice-62.dll",
+      "bytes": 3118080,
+      "sha256": "8bcab5a9d57aea78ecabb35079d50137b2f7259287e3ab681e2f73ca60e23a46"
+    },
+    {
+      "path": "bin/avfilter-11.dll",
+      "bytes": 29305856,
+      "sha256": "0ca58872eb59bf76346044025c558b63ab5e534ed5fdcf61551d583a9ae9ed54"
+    },
+    {
+      "path": "bin/avformat-62.dll",
+      "bytes": 21340672,
+      "sha256": "b462ce036e7f98f84d4855e7f72e546753f019fa03f61dd25ca1e9f5d2a8d2bb"
+    },
+    {
+      "path": "bin/avutil-60.dll",
+      "bytes": 2885632,
+      "sha256": "dccd9e244eaffdd4faa93e186e7826b408ec675be44dcd908a0c0e8ed2920ddb"
+    },
+    {
+      "path": "bin/swresample-6.dll",
+      "bytes": 668672,
+      "sha256": "54861a0c5281b6e954f956d398f1e7c407c71f934709b0c5123e241943e2a8b4"
+    },
+    {
+      "path": "bin/swscale-9.dll",
+      "bytes": 831488,
+      "sha256": "15e20721840a5bf43f6bb748008601bde10da401193c1bcad2d80e20900b8478"
+    },
+    {
+      "path": "LICENSE",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "path": "LICENSE.txt",
+      "bytes": 35821,
+      "sha256": "0b383d5a63da644f628d99c33976ea6487ed89aaa59f0b3257992deac1171e6b"
+    },
+    {
+      "path": "README.txt",
+      "bytes": 45240,
+      "sha256": "35ef02f329d062a1b49397a2869718264b5f12776517791c02126f0efd323528"
+    }
+  ]
+}

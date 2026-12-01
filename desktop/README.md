@@ -4,9 +4,9 @@
 
 ## 启动
 
-1. 解压整个 `KookMusicV3-portable-alpha1.2.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
+1. 解压整个 `KookMusicV3-portable-alpha1.4.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
 2. 直接进入工作台，默认浅色，无需创建账号、登录或设置密码。无边框标题栏支持拖动、最大化和还原；窗口可通过边缘和四角调整大小。
-3. 在“应用设置”填写 KOOK Bot Token、指令白名单和媒体工具路径，保存后在界面重启播放服务，再选择服务器与语音频道。Cloud 通过 HTTPS 地址与一次性配对码连接。
+3. 在“应用设置”填写 KOOK Bot Token、指令白名单，保存后在界面重启播放服务，再选择服务器与语音频道。Cloud 通过 HTTPS 地址与一次性配对码连接。
 
 Bot Token 由当前 Windows 用户的 DPAPI 加密保存，只显示配置状态。客户端 IPC 限定操作名称与固定接口，不提供任意 URL、脚本或命令执行。二维码轮询参数和平台 Cookie 留在 Python 与 Service 内，界面只接收二维码和结果。Cloud 的登录、角色和权限不受 Windows 本机免登录设置影响。
 
@@ -22,4 +22,4 @@ EXE 同级的 `userdata` 保存配置、音乐账号状态、日志与 WebView2 
 | `client.py` | Guardian 启动、实例识别、服务重启和自有进程回收 |
 | `portable.spec` | 非敏感资源允许清单与冻结打包 |
 
-运行依赖和验收见 [绿色版测试说明](../docs/portable-testing.md)。此 alpha 仍使用系统 Node/npm 音乐 API 与 FFmpeg，尚未完成三平台能力内建和 Guardian、Service、CloudBridge 的最终三进程拆分。
+运行依赖和验收见 [绿色版测试说明](../docs/portable-testing.md)。此 alpha 仍使用系统 Node/npm 音乐 API；FFmpeg/FFprobe 已随包内置，尚未完成三平台能力内建和 Guardian、Service、CloudBridge 的最终三进程拆分。

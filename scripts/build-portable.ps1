@@ -1,5 +1,5 @@
 param(
-    [string]$OutputName = "KookMusicV3-portable-alpha1.2"
+    [string]$OutputName = "KookMusicV3-portable-alpha1.4"
 )
 
 $ErrorActionPreference = "Stop"
@@ -7,6 +7,9 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $sharedEnvParent = Split-Path (Split-Path $repo -Parent) -Parent
 $sharedEnv = (Resolve-Path (Join-Path $sharedEnvParent "env")).Path
 $buildDependencyRoot = Join-Path $sharedEnv "packages\kookmusic-v3-build-py313"
+$mediaManifest = Get-Content -LiteralPath (Join-Path $repo 'desktop\ffmpeg-runtime.json') -Raw | ConvertFrom-Json
+$mediaRoot = Join-Path $sharedEnv ("components\ffmpeg\" + $mediaManifest.component_folder)
+if (-not (Test-Path -LiteralPath $mediaRoot -PathType Container)) { throw 'Approved shared FFmpeg component is missing' }
 $workRoot = Join-Path $sharedEnv "codex_temp-script\kookmusic-v3-portable-luna-20261130"
 $workPath = Join-Path $workRoot "pyinstaller-work"
 $tempPath = Join-Path $workRoot "tmp"
@@ -44,11 +47,13 @@ $oldPythonPath = $env:PYTHONPATH
 $oldTemp = $env:TEMP
 $oldTmp = $env:TMP
 $oldPyInstallerConfig = $env:PYINSTALLER_CONFIG_DIR
+$oldMediaRoot = $env:KOOKMUSIC_BUILD_FFMPEG_DIR
 try {
     $env:PYTHONPATH = $buildDependencyRoot
     $env:TEMP = $tempPath
     $env:TMP = $tempPath
     $env:PYINSTALLER_CONFIG_DIR = $pyinstallerCache
+    $env:KOOKMUSIC_BUILD_FFMPEG_DIR = $mediaRoot
     $pyinstallerVersion = & $python -m PyInstaller --version
     if ($LASTEXITCODE -ne 0 -or $pyinstallerVersion.Trim() -ne "6.16.0") {
         throw "Build requires PyInstaller 6.16.0 in the shared target; found: $pyinstallerVersion"
@@ -69,6 +74,7 @@ try {
     $env:TEMP = $oldTemp
     $env:TMP = $oldTmp
     $env:PYINSTALLER_CONFIG_DIR = $oldPyInstallerConfig
+    $env:KOOKMUSIC_BUILD_FFMPEG_DIR = $oldMediaRoot
 }
 
 $executable = Join-Path $bundlePath "KookMusicV3.exe"
@@ -80,6 +86,10 @@ if ($selfCheck.ExitCode -ne 0) { throw "Frozen application self-check failed wit
 
 $requiredPackageFiles = @(
     "_internal\LICENSE",
+    "_internal\windows\ffmpeg\bin\ffmpeg.exe",
+    "_internal\windows\ffmpeg\bin\ffprobe.exe",
+    "_internal\windows\ffmpeg\LICENSE.txt",
+    "_internal\windows\ffmpeg\ffmpeg-NOTICE.txt",
     "_internal\desktop\ui\index.html",
     "_internal\desktop\ui\app.css",
     "_internal\desktop\ui\app.js",

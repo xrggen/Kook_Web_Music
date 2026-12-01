@@ -35,13 +35,26 @@ def _self_check() -> int:
         resource_root / 'desktop' / 'ui' / 'app.js',
         resource_root / 'desktop' / 'ui' / 'mobile-model.js',
     )
-    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr")
+    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options")
     missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]
+    manifest = resource_root / 'windows' / 'ffmpeg' / 'ffmpeg-runtime.json'
+    if not manifest.is_file():
+        missing.append('bundled-media:manifest')
+    else:
+        assets = json.loads(manifest.read_text(encoding='utf-8'))['assets']
+        missing.extend('bundled-media:' + row['path'] for row in assets
+                       if not (manifest.parent / row['path']).is_file())
     for module in modules:
         try:
             importlib.import_module(module)
         except Exception:
             missing.append(f"python:{module}")
+    if not missing:
+        try:
+            from desktop.media_check import check_media
+            check_media(resource_root)
+        except Exception as exc:
+            missing.append('bundled-media:' + type(exc).__name__)
     print(json.dumps({"ok": not missing, "missing": missing}, ensure_ascii=True))
     return 0 if not missing else 2
 

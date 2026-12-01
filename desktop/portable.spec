@@ -1,5 +1,8 @@
 # PyInstaller onedir build with an explicit, non-secret asset allow-list.
 from pathlib import Path
+import hashlib
+import json
+import os
 
 from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 
@@ -7,6 +10,15 @@ from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 ROOT = Path(SPECPATH).resolve().parent
 WINDOWS = ROOT / "windows"
 EDGE = ROOT / "edge"
+MEDIA = json.loads((ROOT / 'desktop' / 'ffmpeg-runtime.json').read_text(encoding='utf-8'))
+MEDIA_ROOT = Path(os.environ['KOOKMUSIC_BUILD_FFMPEG_DIR']).resolve()
+media_binaries, media_data = [], []
+for asset in MEDIA['assets']:
+    source = MEDIA_ROOT / asset['path']
+    if source.is_symlink() or not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != asset['sha256']:
+        raise SystemExit('Bundled FFmpeg component differs from the approved manifest: ' + asset['path'])
+    destination = str(Path('windows/ffmpeg') / Path(asset['path']).parent)
+    (media_binaries if source.suffix.lower() in {'.exe', '.dll'} else media_data).append((str(source), destination))
 ASSET_SUFFIXES = {".html", ".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".woff", ".woff2"}
 PRUNED_DIRECTORY_NAMES = {
     ".git", ".venv", "venv", "node_modules", "cookie", "cookies", "data", "userdata",
@@ -61,6 +73,9 @@ def module_names(folder: Path, prefix: str = ""):
 
 
 datas = []
+datas.extend(media_data)
+datas.extend(exact_asset(ROOT / 'desktop' / 'ffmpeg-runtime.json', 'windows/ffmpeg'))
+datas.extend(exact_asset(ROOT / 'desktop' / 'ffmpeg-NOTICE.txt', 'windows/ffmpeg'))
 datas.extend(safe_assets(WINDOWS / "templates", "windows/templates"))
 datas.extend(safe_assets(WINDOWS / "static", "windows/static"))
 datas.extend(safe_assets(EDGE / "templates", "edge/templates"))
@@ -87,7 +102,7 @@ hiddenimports = sorted(set(hiddenimports))
 a = Analysis(
     [str(ROOT / "desktop" / "entrypoint.py")],
     pathex=[str(ROOT), str(WINDOWS)],
-    binaries=[],
+    binaries=media_binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

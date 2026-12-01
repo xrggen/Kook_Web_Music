@@ -1,16 +1,18 @@
 # Windows 绿色版测试说明
 
-## alpha1.2 使用方法
+## alpha1.4 使用方法
 
-解压 `KookMusicV3-portable-alpha1.2.zip`，保留整个 `KookMusicV3` 文件夹，双击 `KookMusicV3.exe`。包内自带 Python，目标机器无需安装 Python。客户端打开即用，默认浅色，没有登录、密码或首开改密流程。
+解压 `KookMusicV3-portable-alpha1.4.zip`，保留整个 `KookMusicV3` 文件夹，双击 `KookMusicV3.exe`。包内自带 Python，目标机器无需安装 Python。客户端打开即用，默认浅色，没有登录、密码或首开改密流程。
 
-在“应用设置”填写 Bot Token、KOOK 指令白名单和 FFmpeg/FFprobe 路径，保存后点击“重启播放服务”。重启会清空内存队列。回到播放控制选择服务器、语音频道，即可搜索三平台音乐、添加歌曲或导入歌单。底部播放栏提供暂停/继续、下一首、停止、单曲循环和列表循环。平台账号通过扫码连接，Cloud 使用地址与一次性配对码绑定。
+在“应用设置”填写 Bot Token与 KOOK 指令白名单，保存后点击“重启播放服务”。重启会清空内存队列。回到播放控制选择服务器、语音频道，即可搜索三平台音乐、添加歌曲或导入歌单。底部播放栏提供暂停/继续、下一首、停止、单曲循环和列表循环。平台账号通过扫码连接，Cloud 使用地址与一次性配对码绑定。
 
 窗口使用独立 WebView2 界面。标题栏、导航与播放栏不依赖服务端页面，服务断开或返回 404/HTML 时会显示状态与恢复入口。标题栏可拖动，按钮支持最小化、最大化、还原和关闭，边缘与四角可缩放，最小尺寸为 1040 × 640。
 
+启动环境检测、Node API、媒体探测与 FFmpeg 编解码均按后台进程运行，Windows 下不创建控制台窗口；错误仍通过原有管道和日志收集。
+
 ## 运行依赖与边界
 
-- Windows x64，Microsoft Edge WebView2 Runtime、系统 Node.js 20+、FFmpeg/FFprobe。
+- Windows x64，Microsoft Edge WebView2 Runtime、系统 Node.js 20+；FFmpeg/FFprobe 随包内置。
 - npm 全局 API：`NeteaseCloudMusicApi@4.25.0`、`@sansenjian/qq-music-api@2.3.1`。
 - 端口仅绑定回环：Service 18483、网易云 18484、QQ 音乐 18485。不读取仓库或系统 `.env`。
 - 固定端口下同机仅支持一份绿色版。多个 Bot 的测试请使用不同电脑；Cloud 多机器人功能需要对应 Cloud 版本。

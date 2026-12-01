@@ -36,7 +36,7 @@
             <div class="settings-stack">
                 {% if desktop_config_available|default(false) %}
                 <section class="surface-panel">
-                    <div class="surface-heading"><div><span class="page-eyebrow">LOCAL SERVICE</span><h2>机器人与媒体配置</h2><p>保存后重启 Edge 服务生效。Bot Token 只接受新值，不回显或写入浏览器存储。</p></div></div>
+                    <div class="surface-heading"><div><span class="page-eyebrow">LOCAL SERVICE</span><h2>机器人配置</h2><p>保存后重启 Edge 服务生效。Bot Token 只接受新值，不回显或写入浏览器存储。</p></div></div>
                     <div class="surface-body">
                         <div class="settings-note mb-3"><strong id="edge-bot-identity-name">正在读取机器人身份</strong><br><span id="edge-bot-identity-detail">本地验证完成后只向 Cloud 上报机器人公开身份。</span></div>
                         <div class="setting-row">
@@ -47,8 +47,7 @@
                             <div class="col-12"><label class="form-label small" for="edge-allow-guilds">允许的服务器 ID</label><input class="form-control" id="edge-allow-guilds" autocomplete="off" spellcheck="false" placeholder="逗号分隔；留空表示该维度不限制"></div>
                             <div class="col-12"><label class="form-label small" for="edge-allow-channels">允许的频道 ID</label><input class="form-control" id="edge-allow-channels" autocomplete="off" spellcheck="false" placeholder="逗号分隔"></div>
                             <div class="col-12"><label class="form-label small" for="edge-allow-users">允许的用户 ID</label><input class="form-control" id="edge-allow-users" autocomplete="off" spellcheck="false" placeholder="逗号分隔"></div>
-                            <div class="col-12"><label class="form-label small" for="edge-ffmpeg-path">FFmpeg 路径</label><input class="form-control" id="edge-ffmpeg-path" autocomplete="off" spellcheck="false" placeholder="留空自动查找"></div>
-                            <div class="col-12"><label class="form-label small" for="edge-ffprobe-path">FFprobe 路径</label><input class="form-control" id="edge-ffprobe-path" autocomplete="off" spellcheck="false" placeholder="留空自动查找"></div>
+                            <div class="col-12"><p class="muted-copy mb-0">FFmpeg 与 FFprobe 已随客户端提供，无需配置路径。</p></div>
                         </div>
                         <div class="setting-row mt-3">
                             <div class="setting-copy"><strong>允许所有 KOOK 用户控制</strong><span>只有三个白名单均为空时此选项才会放开全部指令；默认关闭。</span></div>
@@ -151,6 +150,6 @@
     </main>
 </div>
 <script src="{{ url_for('static', filename='js/settings.js', v='2.0') }}"></script>
-<script src="/edge-static/edge-settings.js?v=2.0"></script>
+<script src="/edge-static/edge-settings.js?v=2.1"></script>
 </body>
 </html>

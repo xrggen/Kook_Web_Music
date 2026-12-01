@@ -1,0 +1,10 @@
+FFmpeg for the Windows Edge client
+
+Unmodified binaries reused from the user's existing windows/ffmpeg directory.
+Actual executable version: N-120255-g35a6de137a-20250714 (Windows x64 shared build).
+FFmpeg source revision: https://github.com/FFmpeg/FFmpeg/commit/35a6de137a
+Upstream project and source: https://ffmpeg.org/ and https://github.com/FFmpeg/FFmpeg
+The executable reports GNU GPL version 3 or later; original license texts accompany it.
+The original README.txt is retained verbatim but its version/static-build description
+does not match these executables. Use the actual version and file hashes in
+ffmpeg-runtime.json. The required shared DLLs are bundled beside both executables.

@@ -25,6 +25,11 @@ except ImportError:
     from requestor import VoiceRequestor
 
 try:
+    from ..process_options import background_process_options
+except (ImportError, ValueError):
+    from process_options import background_process_options
+
+try:
     from ..config import MAX_QUEUE_TRACKS
 except (ImportError, ValueError):
     try:
@@ -57,6 +62,13 @@ def configure_logging(enabled: bool = True):
     log_enabled = bool(enabled)
 
 ffmpeg_bin = os.environ.get('FFMPEG_BIN', 'ffmpeg')
+
+
+async def _create_media_subprocess(*args, **kwargs):
+    """All media probes, encoders and decoders run without a console on Windows."""
+    return await asyncio.create_subprocess_exec(
+        *args, **kwargs, **background_process_options()
+    )
 
 original_loop = None  # 初始化为None，后面会赋值为AbstractEventLoop
 
@@ -1266,11 +1278,11 @@ class PlayHandler(threading.Thread):
                 if log_enabled:
                     logger.info('启动 ffmpeg 编码器，参数数量=%d', len(encoder_args))
                 p = self._track_subprocess(
-                    await asyncio.create_subprocess_exec(
+                    await _create_media_subprocess(
                         *encoder_args,
                         stdin=asyncio.subprocess.PIPE,
                         stdout=asyncio.subprocess.DEVNULL,
-                        stderr=asyncio.subprocess.DEVNULL
+                        stderr=asyncio.subprocess.DEVNULL,
                     ),
                     "ffmpeg-encode",
                 )
@@ -1403,10 +1415,10 @@ class PlayHandler(threading.Thread):
                                                 ' '.join(map(str, duration_args)),
                                             )
                                         dur_proc = self._track_subprocess(
-                                            await asyncio.create_subprocess_exec(
+                                            await _create_media_subprocess(
                                                 *duration_args,
                                                 stdout=asyncio.subprocess.PIPE,
-                                                stderr=asyncio.subprocess.PIPE
+                                                stderr=asyncio.subprocess.PIPE,
                                             ),
                                             "ffprobe-duration",
                                         )
@@ -1443,10 +1455,10 @@ class PlayHandler(threading.Thread):
                                             '-f', 'null', '-',
                                         ]
                                         bak_proc = self._track_subprocess(
-                                            await asyncio.create_subprocess_exec(
+                                            await _create_media_subprocess(
                                                 *backup_args,
                                                 stdout=asyncio.subprocess.DEVNULL,
-                                                stderr=asyncio.subprocess.PIPE
+                                                stderr=asyncio.subprocess.PIPE,
                                             ),
                                             "ffmpeg-duration",
                                         )
@@ -1514,11 +1526,11 @@ class PlayHandler(threading.Thread):
                             if self.should_stop():
                                 return
                             p2 = self._track_subprocess(
-                                await asyncio.create_subprocess_exec(
+                                await _create_media_subprocess(
                                     *_cmd2,
                                     stdin=asyncio.subprocess.DEVNULL,
                                     stdout=asyncio.subprocess.PIPE,
-                                    stderr=asyncio.subprocess.PIPE
+                                    stderr=asyncio.subprocess.PIPE,
                                 ),
                                 "ffmpeg-decode",
                             )
