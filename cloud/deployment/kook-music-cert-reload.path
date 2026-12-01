@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch KOOK Music installed public certificate
+
+[Path]
+PathChanged=/opt/kook-web-music-caddy/certs/music.12306.gd.cn/fullchain.pem
+Unit=kook-music-cert-reload.service
+
+[Install]
+WantedBy=multi-user.target

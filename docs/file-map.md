@@ -14,6 +14,7 @@
 | Edge 启动、重连、设置 | [edge/run.py](../edge/run.py) · [edge/agent.py](../edge/agent.py) | `local_control.py` 调用本地 Web API，`management.py` 提供管理入口，`templates/` 提供 Edge 设置页 |
 | V3 Windows 独立客户端与本地配置 | [desktop/client.py](../desktop/client.py) · [edge/local_settings.py](../edge/local_settings.py) | [测试说明](portable-testing.md)、`desktop/window_host.py`、`desktop/native_frame.py`、`desktop/ffmpeg-runtime.json`、`desktop/bridge.py`、`desktop/ui/`、`edge/local_access.py`、`desktop/portable.spec`、`scripts/build-portable.ps1`、`edge/identity.py`、`edge/templates/settings.html`、`edge/static/edge-settings.js` |
 | Cloud / Edge 协议 | [shared/relay_protocol.py](../shared/relay_protocol.py) | 消息封装、业务动作白名单、超时与校验 |
+| Cloud 证书自动加载 | [cloud/deployment/](../cloud/deployment/) | 公开证书文件监视、Caddy 信号加载、11 个端口的证书与 TLS 校验；[部署说明](cloud-edge-deployment.md#证书更新与自动加载) |
 | 微信小程序 | [wechat-miniapp/](../wechat-miniapp/) | `tool.json` 描述宿主入口，`pages/console/` 为原生页面，`services/` 处理请求与管理，`utils/` 处理映射与布局 |
 | 回归测试 | [windows/tests/](../windows/tests/) · [Ubuntu/tests/](../Ubuntu/tests/) · [cloud/tests/](../cloud/tests/) · [edge/tests/](../edge/tests/) · [wechat-tests/](../wechat-tests/) | 测试播放、鉴权、Relay、启动、微信客户端 |
 | 提交前验证 | [scripts/](../scripts/) · [.github/workflows/](../.github/workflows/) | 平台同步、凭据扫描和 CI |

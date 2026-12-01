@@ -1,0 +1,13 @@
+[Unit]
+Description=Reload and verify KOOK Music public TLS certificate
+After=docker.service kook-music-caddy.service
+StartLimitIntervalSec=300
+StartLimitBurst=6
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 2
+ExecStart=/usr/local/sbin/kook-music-cert-reload
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=180

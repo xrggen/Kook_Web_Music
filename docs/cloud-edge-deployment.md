@@ -7,11 +7,30 @@
 | 节点 | 入口 | 用途 |
 | --- | --- | --- |
 | Cloud 公网 | TCP `28443` | 浏览器与小程序的 HTTPS Web/API |
-| Cloud 公网 | TCP `28470–28479` | Edge WSS 端口池，路径 `/edge/v1/connect` |
+| Cloud 公网 | TCP `28470–28479` | Edge WSS 端口池，V3 路径 `/edge/v2/connect`；旧接入为 `/edge/v1/connect` |
 | Cloud 回环 | `127.0.0.1:18473`、`127.0.0.1:18476` | Flask 与 RelayHub |
-| Edge 回环 | `127.0.0.1:18473–18475` | 本地 Web、网易云 API、QQ API |
+| Windows V3 绿色版回环 | `127.0.0.1:18483–18485` | Service、网易云 API、QQ API |
+| 源码启动 / 旧 Edge 回环 | `127.0.0.1:18473–18475` | 本地 Web、网易云 API、QQ API |
 
 公网服务器需有域名和可信 TLS 证书。使用 Caddy HTTP-01 时，按证书申请方案放行 TCP 80。Cloud 和 Edge 的内部端口留在回环接口，Edge 无需配置公网入站。
+
+## 证书更新与自动加载
+
+当前音乐网关使用 Certbot 签发证书、Caddy 加载证书文件。`kook-music-cert-renew.timer` 保留原有续期计划；证书文件更新后，由 `kook-music-cert-reload.path` 监听已部署的公开证书 `fullchain.pem`，自动触发同名 service。配置位于 [cloud/deployment](../cloud/deployment/)，用于当前 `music.12306.gd.cn` 部署，其他环境需先修改域名、容器名、路径与端口。
+
+加载服务等待两秒，让证书与私钥安装完成，再比对磁盘证书和 HTTPS/WSS 实际提供的证书。存在差异时，先验证 Caddy 配置，再发送 `SIGUSR1` 重新加载。此方式适用于使用 `caddy run --config` 且关闭管理 API 的网关；无需启用管理端口，也不重启容器。行为依据见 [Caddy 信号说明](https://caddyserver.com/docs/command-line#signals)。
+
+加载后必须在 HTTPS `28443` 和全部十个 WSS 端口验证序列号、证书有效期、域名和受信任证书链。失败时 service 返回失败，并在十秒后重试，五分钟内最多六次。续期脚本末尾同样调用加载服务，即使本次没有改动证书文件，也会检查并修复已加载证书与磁盘证书不一致的问题。已有续期脚本的 Caddy 重载改为 `SIGUSR1`，避免向关闭的管理 API 发请求。
+
+安装文件位置如下：
+
+| 源码 | 服务器位置 |
+| --- | --- |
+| `kook-music-cert-reload.sh` | `/usr/local/sbin/kook-music-cert-reload`，权限 `0755` |
+| `kook-music-cert-reload.service` | `/etc/systemd/system/kook-music-cert-reload.service` |
+| `kook-music-cert-reload.path` | `/etc/systemd/system/kook-music-cert-reload.path` |
+
+安装并校验后执行 `systemctl daemon-reload`、`systemctl enable --now kook-music-cert-reload.path`，再运行一次 `systemctl start kook-music-cert-reload.service`。用 `systemctl show kook-music-cert-reload.service -p Result -p ExecMainStatus` 检查结果；用 `systemctl list-timers kook-music-cert-renew.timer` 检查原续期计划。验收需实际触发公开证书的文件监视事件，并确认 service 新的一次执行成功，不能只检查证书文件的到期日。私钥不输出、不复制到源码或发布包。
 
 ## 启动 Cloud
 
