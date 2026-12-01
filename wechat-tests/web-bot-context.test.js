@@ -17,7 +17,7 @@ const BOT_ROWS = [
     service_generation: 'generation-b', connection_epoch: 'epoch-b' },
 ]
 
-async function browser(url = 'https://cloud.test/dashboard', rows = BOT_ROWS, storage = new Map()) {
+async function browser(url = 'https://cloud.test/dashboard', rows = BOT_ROWS, storage = new Map(), document = null) {
   const calls = []
   const server = { rows, respond: null }
   const location = { href: url, origin: new URL(url).origin,
@@ -25,7 +25,7 @@ async function browser(url = 'https://cloud.test/dashboard', rows = BOT_ROWS, st
   const context = {
     URL, Headers, Request, Response, AbortController, DOMException, crypto: webcrypto,
     location, console,
-    document: { readyState: 'complete', cookie: 'kook_csrf=synthetic-csrf-value',
+    document: document || { readyState: 'complete', cookie: 'kook_csrf=synthetic-csrf-value',
       querySelector(selector) { return selector === 'meta[name="kook-cloud-user"]' ? { content: '42' } : null },
       querySelectorAll() { return [] }, getElementById() { return null } },
     localStorage: { getItem: key => storage.get(key) ?? null,
@@ -54,6 +54,66 @@ async function browser(url = 'https://cloud.test/dashboard', rows = BOT_ROWS, st
   await sandbox.KookBotContext.ready
   return { context: sandbox, calls, storage, server }
 }
+
+function menuDocument(enabled = true) {
+  class Element {
+    constructor() { this.children = []; this.dataset = {}; this.events = {}; this.attributes = {}; this.classes = new Set(); this.classList = {toggle: (name, value) => value ? this.classes.add(name) : this.classes.delete(name)} }
+    append(...children) { this.children.push(...children) }
+    prepend(...children) { this.children.unshift(...children) }
+    replaceChildren(...children) { this.children = children }
+    setAttribute(name, value) { this.attributes[name] = value }
+    addEventListener(name, callback) { this.events[name] = callback }
+    async fire(name) { await this.events[name]?.() }
+  }
+  const stage = new Element(), ids = new Map()
+  if (enabled) for (const id of ['cloud-bot-selector', 'cloud-bot-name', 'cloud-bot-list', 'reload-bots-btn']) ids.set(id, new Element())
+  const anchor = {href: 'https://cloud.test/library'}
+  return {readyState: 'complete', cookie: 'kook_csrf=synthetic-csrf-value', stage, ids, anchor,
+    querySelector(selector) { return selector === 'meta[name="kook-cloud-user"]' ? {content: '42'} : selector === '.app-stage' ? stage : null },
+    querySelectorAll() { return [anchor] }, getElementById(id) { return ids.get(id) || null },
+    createElement() { return new Element() },
+  }
+}
+
+test('dashboard menu shows safe Bot rows and changing target cancels an in-flight old response', async () => {
+  const ui = menuDocument(), rows = BOT_ROWS.map(row => row.bot_id === 'bot-a' ? {...row, name: '<img src=x onerror=alert(1)>'} : row)
+  const fixture = await browser('https://cloud.test/dashboard?bot=bot-a', rows, new Map(), ui)
+  assert.equal(ui.stage.children.length, 0)
+  assert.equal(ui.ids.get('cloud-bot-name').textContent, rows[0].name)
+  const buttons = ui.ids.get('cloud-bot-list').children
+  assert.equal(buttons.length, 2)
+  assert.equal(buttons[0].attributes['aria-pressed'], 'true')
+  let resolve
+  fixture.server.respond = target => target.pathname.endsWith('/search') ? new Promise(done => {resolve = done}) : null
+  const pending = fixture.context.fetch('/api/search?keyword=old')
+  const outcome = assert.rejects(pending, {name: 'AbortError'})
+  for (let n = 0; n < 20 && !resolve; n++) await Promise.resolve()
+  const call = fixture.calls.at(-1)
+  await buttons[1].fire('click')
+  assert.equal(call.init.signal.aborted, true)
+  assert.equal(new URL(fixture.context.location.href).searchParams.get('bot'), 'bot-b')
+  assert.equal(fixture.storage.get('kook.cloud.42.bot'), 'bot-b')
+  assert.equal((await fixture.context.fetch('/api/pause', {method: 'POST'})).status, 409)
+  resolve(new Response(JSON.stringify({success: true})))
+  await outcome
+})
+
+test('refreshing the menu clears a revoked target instead of selecting another Bot', async () => {
+  const ui = menuDocument(), fixture = await browser('https://cloud.test/dashboard?bot=bot-a', BOT_ROWS, new Map(), ui)
+  fixture.server.rows = [BOT_ROWS[1]]
+  await ui.ids.get('reload-bots-btn').fire('click')
+  assert.equal(new URL(fixture.context.location.href).searchParams.get('bot'), '')
+  assert.equal(fixture.storage.get('kook.cloud.42.bot'), undefined)
+  assert.equal((await fixture.context.fetch('/api/guilds')).status, 409)
+})
+
+test('other pages preserve the selected Bot in links and requests without injecting a selector bar', async () => {
+  const ui = menuDocument(false), fixture = await browser('https://cloud.test/account?bot=bot-a', BOT_ROWS, new Map(), ui)
+  assert.equal(ui.stage.children.length, 0)
+  assert.equal(ui.anchor.href, '/library?bot=bot-a')
+  await fixture.context.fetch('/api/account/status')
+  assert.equal(fixture.calls.at(-1).url.pathname, '/api/bots/bot-a/account/status')
+})
 
 test('each browser tab prefers its explicit Bot query over another tab shared preference', async () => {
   const shared = new Map([['kook.cloud.42.bot', 'bot-b']])

@@ -4,6 +4,7 @@
     <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>机器人与客户端 - gen Music</title>
     <link href="/static/vendor/bootstrap-5.3.0/bootstrap.min.css" rel="stylesheet" integrity="sha384-9ndCyUaIbzAi2FUVXJi0CjmCapSmO7SnpJef0486qhLnuZ2cdeRhO02iuK6FUUVM" crossorigin="anonymous">
+    <link href="{{ url_for('static', filename='css/style.css', v='3.0') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
     <link href="/static/vendor/bootstrap-icons-1.10.0/bootstrap-icons.css" rel="stylesheet">
     {% include '_app_early_ui.html' %}
@@ -11,8 +12,14 @@
 <body class="app-page settings-page">
 <div class="music-app-shell">
     {% set active_page = 'bots' %}{% set sidebar_title = '机器人与客户端' %}{% include '_app_sidebar.html' %}
-    <main class="app-stage">
-        <header class="app-topbar"><div><span class="page-eyebrow">CLOUD CONTROL</span><h1>机器人与客户端</h1></div></header>
+    <main class="app-stage app-page-stage">
+        <header class="page-topbar">
+            <div class="page-topbar-copy"><small>gen Music / CLIENTS</small><strong>机器人与客户端管理</strong></div>
+            <div class="page-topbar-actions"><a class="app-header-button primary" href="/dashboard"><i class="bi bi-play-fill"></i><span>返回播放</span></a></div>
+        </header>
+        <section class="page-heading">
+            <div class="page-heading-copy"><span class="page-eyebrow">CLOUD CONTROL</span><h1>机器人与客户端</h1><p>管理客户端接入、机器人绑定与访问权限。</p></div>
+        </section>
         <div class="page-content settings-layout">
             <div class="settings-stack">
                 <section class="surface-panel"><div class="surface-heading"><div><h2>接入 Windows 客户端</h2><p>生成一次性配对码，在 Edge 客户端设置中输入。未指定机器人时，接入后还需在下方批准绑定。</p></div></div>

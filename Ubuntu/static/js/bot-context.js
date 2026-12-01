@@ -39,40 +39,68 @@
             }
         }
     }
+    function selectBot(id) {
+        if (id === selected || changing || (id && !bots.some(bot => bot.bot_id === id))) return;
+        changing = true; generation++;
+        for (const controller of active) controller.abort();
+        save(selectionKey, id || null);
+        const url = new URL(location.href); url.searchParams.set('bot', id);
+        const next = bots.find(row => row.bot_id === id);
+        if (['/account', '/status', '/monitor'].includes(url.pathname) && next?.role !== 'manager') url.pathname = '/dashboard';
+        location.replace(url.pathname + url.search + url.hash);
+    }
+    async function discoverBots() {
+        const response = await originalFetch('/api/bots', { cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.error || '机器人列表读取失败');
+        return (Array.isArray(data.bots) ? data.bots : []).filter(bot => typeof bot.bot_id === 'string');
+    }
     function render(error = '') {
-        const stage = document.querySelector('.app-stage');
-        if (!stage || document.getElementById('cloud-bot-context')) return;
-        const bar = document.createElement('section');
-        bar.id = 'cloud-bot-context'; bar.className = 'cloud-bot-context';
-        const label = document.createElement('label'); label.htmlFor = 'cloud-bot-select'; label.textContent = '控制机器人';
-        const select = document.createElement('select'); select.id = 'cloud-bot-select'; select.className = 'form-select';
-        const empty = document.createElement('option'); empty.value = ''; empty.textContent = bots.length ? '请选择机器人' : '暂无获准的机器人'; select.append(empty);
-        for (const bot of bots) {
-            const option = document.createElement('option'); option.value = bot.bot_id;
-            option.textContent = `${bot.name || bot.bot_id} · ${bot.connected && bot.service_ready ? '在线' : '离线 / 未就绪'} · ${bot.bot_id}`;
-            select.append(option);
+        updateLinks();
+        const selector = document.getElementById('cloud-bot-selector');
+        const list = document.getElementById('cloud-bot-list');
+        const name = document.getElementById('cloud-bot-name');
+        if (!selector || !list || !name) return;
+        const current = bots.find(bot => bot.bot_id === selected);
+        name.textContent = current ? (current.name || current.bot_id) : (error ? '机器人读取失败' : '选择机器人');
+        list.replaceChildren();
+        if (error || !bots.length) {
+            const empty = document.createElement('div'); empty.className = 'dashboard-loading';
+            empty.textContent = error || '暂无获准的机器人'; list.append(empty);
+        } else for (const bot of bots) {
+            const button = document.createElement('button'); button.type = 'button';
+            button.className = 'guild-item bot-item'; button.dataset.botId = bot.bot_id;
+            button.classList.toggle('active', bot.bot_id === selected);
+            button.setAttribute('aria-pressed', String(bot.bot_id === selected));
+            const avatar = document.createElement('span'); avatar.className = 'guild-avatar';
+            const icon = document.createElement('i'); icon.className = 'bi bi-robot'; icon.setAttribute('aria-hidden', 'true'); avatar.append(icon);
+            const copy = document.createElement('span'); copy.className = 'guild-copy';
+            const title = document.createElement('strong'); title.textContent = bot.name || bot.bot_id;
+            const status = document.createElement('span'); status.textContent = `${bot.connected && bot.service_ready ? '在线' : '离线 / 未就绪'} · ${bot.bot_id}`;
+            copy.append(title, status);
+            const check = document.createElement('i'); check.className = 'bi bi-check-lg guild-check'; check.setAttribute('aria-hidden', 'true');
+            button.append(avatar, copy, check);
+            button.addEventListener('click', () => { selector.open = false; selectBot(bot.bot_id); });
+            list.append(button);
         }
-        select.value = selected;
-        const hint = document.createElement('span'); hint.className = 'muted-copy';
-        hint.textContent = error || (selected ? '所有音乐操作仅作用于此机器人' : '选择机器人后加载服务器、频道和音乐账号');
-        select.addEventListener('change', () => {
-            if (select.value === selected || changing) return;
-            changing = true; generation++;
-            for (const controller of active) controller.abort();
-            save(selectionKey, select.value || null);
-            const url = new URL(location.href); url.searchParams.set('bot', select.value);
-            const next = bots.find(row => row.bot_id === select.value);
-            if (['/account', '/status', '/monitor'].includes(url.pathname) && next?.role !== 'manager') url.pathname = '/dashboard';
-            location.replace(url.pathname + url.search + url.hash);
-        });
-        bar.append(label, select, hint); stage.prepend(bar); updateLinks();
+        const refresh = document.getElementById('reload-bots-btn');
+        if (refresh && !selector.dataset.botBound) {
+            selector.dataset.botBound = 'true';
+            refresh.addEventListener('click', async () => {
+                if (refresh.disabled || changing) return;
+                refresh.disabled = true;
+                try {
+                    bots = await discoverBots();
+                    if (selected && !bots.some(bot => bot.bot_id === selected)) { selectBot(''); return; }
+                    render();
+                } catch (problem) { render(problem.message || '机器人列表读取失败'); }
+                finally { refresh.disabled = false; }
+            });
+        }
     }
     const ready = (async () => {
         try {
-            const response = await originalFetch('/api/bots', { cache: 'no-store' });
-            const data = await response.json();
-            if (!response.ok || !data.success) throw new Error(data.error || '机器人列表读取失败');
-            bots = (Array.isArray(data.bots) ? data.bots : []).filter(bot => typeof bot.bot_id === 'string');
+            bots = await discoverBots();
             const requested = new URL(location.href).searchParams.get('bot');
             const choice = requested === null ? stored(selectionKey) : requested;
             if (bots.some(bot => bot.bot_id === choice)) selected = choice;
@@ -93,7 +121,7 @@
         const source = new URL(input instanceof Request ? input.url : String(input), location.href);
         if (source.origin !== location.origin || !isRuntime(source.pathname)) return originalFetch(input, init);
         await ready;
-        if (!selected || changing) return new Response(JSON.stringify({ success: false, code: 'BOT_SELECTION_REQUIRED', error: '请先选择要控制的机器人' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+        if (!selected || changing) return new Response(JSON.stringify({ success: false, code: 'BOT_SELECTION_REQUIRED', error: '请先在播放页面选择机器人' }), { status: 409, headers: { 'Content-Type': 'application/json' } });
         const epoch = generation, controller = new AbortController();
         const signal = init.signal || (input instanceof Request ? input.signal : null);
         const abort = () => controller.abort();
@@ -121,6 +149,7 @@
                     if (fresh.ok && snapshot.success && Array.isArray(snapshot.bots)) {
                         bots = snapshot.bots;
                         if (!bots.some(row => row.bot_id === selected)) selected = '';
+                        render();
                     }
                 }
             }

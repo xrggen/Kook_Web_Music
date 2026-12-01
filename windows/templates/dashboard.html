@@ -19,6 +19,22 @@
         <main class="app-stage">
             <header class="app-topbar">
                 <div class="context-cluster">
+                    {% if deployment_role|default('') == 'cloud' %}
+                    <details class="context-selector bot-selector" id="cloud-bot-selector">
+                        <summary>
+                            <span class="context-icon"><i class="bi bi-robot"></i></span>
+                            <span class="context-copy"><small>机器人</small><strong id="cloud-bot-name">选择机器人</strong></span>
+                            <i class="bi bi-chevron-down selector-chevron"></i>
+                        </summary>
+                        <div class="context-popover">
+                            <div class="popover-heading">
+                                <div><small>KOOK 机器人</small><strong>选择播放机器人</strong></div>
+                                <button type="button" class="icon-button" id="reload-bots-btn" title="刷新机器人" aria-label="刷新机器人"><i class="bi bi-arrow-clockwise"></i></button>
+                            </div>
+                            <div id="cloud-bot-list" class="guild-list" aria-live="polite"><div class="dashboard-loading">正在加载机器人…</div></div>
+                        </div>
+                    </details>
+                    {% endif %}
                     <details class="context-selector guild-selector">
                         <summary>
                             <span class="context-icon"><i class="bi bi-grid-fill"></i></span>
@@ -236,7 +252,7 @@
 
     <script src="/static/vendor/bootstrap-5.3.0/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script src="{{ url_for('static', filename='js/dashboard.js', v='3.1') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard-ui.js', v='1.1') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard-ui.js', v='1.2') }}"></script>
     {% if deployment_role|default('') == 'edge' %}<script src="/edge-static/desktop-status.js?v=1.0"></script>{% endif %}
 </body>
 </html>

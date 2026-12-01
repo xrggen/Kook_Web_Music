@@ -45,8 +45,13 @@ function restoreLibraryImportIntent() {
 }
 
 function bindDesktopPopoverBehavior() {
+    const selectors = Array.from(document.querySelectorAll('.context-selector'));
     const guildSelector = document.querySelector('.guild-selector');
     const playlistImport = document.querySelector('.playlist-import');
+
+    selectors.forEach(selector => selector.addEventListener('toggle', () => {
+        if (selector.open) selectors.forEach(other => { if (other !== selector) other.open = false; });
+    }));
 
     document.getElementById('guild-list')?.addEventListener('click', event => {
         if (event.target.closest('.guild-item') && guildSelector) {
@@ -55,9 +60,7 @@ function bindDesktopPopoverBehavior() {
     });
 
     document.addEventListener('click', event => {
-        if (guildSelector?.open && !guildSelector.contains(event.target)) {
-            guildSelector.open = false;
-        }
+        selectors.forEach(selector => { if (selector.open && !selector.contains(event.target)) selector.open = false; });
         if (playlistImport?.open && !playlistImport.contains(event.target)) {
             playlistImport.open = false;
         }
@@ -65,7 +68,7 @@ function bindDesktopPopoverBehavior() {
 
     document.addEventListener('keydown', event => {
         if (event.key !== 'Escape') return;
-        if (guildSelector) guildSelector.open = false;
+        selectors.forEach(selector => { selector.open = false; });
         if (playlistImport) playlistImport.open = false;
     });
 }
