@@ -6,3 +6,7 @@
 .player>.resize-edge.bottom-right{position:absolute;bottom:0;right:0;width:24px;height:24px;display:flex;align-items:flex-end;justify-content:flex-end;color:var(--muted);font-size:15px;padding:3px;touch-action:none}.player>.resize-edge.bottom-right::after{display:none}.resize-edge{touch-action:none}
 /* Leave enough room for the last Cloud action without scrolling empty padding. */
 .context-panel{padding-bottom:14px}.cloud-box{margin-top:16px;padding-top:14px}
+/* One frameless app surface; all three controls share geometry and stroke. */
+.titlebar{border:0;background:var(--bg)}.window-controls{gap:4px}.window-controls button{display:grid;place-items:center;width:36px;height:30px;padding:0;line-height:0;border:0;border-radius:6px;transform:none}.window-controls svg{width:16px;height:16px;stroke-width:1.25;stroke-linecap:square;pointer-events:none}
+.window-controls .restore-icon{display:none}[data-window-maximized=true] .window-controls .maximize-icon{display:none}[data-window-maximized=true] .window-controls .restore-icon{display:block}
+[data-window-maximized=true] .resize-edge{display:none!important}

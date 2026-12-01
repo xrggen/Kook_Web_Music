@@ -1,5 +1,5 @@
 param(
-    [string]$OutputName = "KookMusicV3-portable-alpha1.4"
+    [string]$OutputName = "KookMusicV3-portable-alpha1.5"
 )
 
 $ErrorActionPreference = "Stop"
@@ -110,7 +110,8 @@ foreach ($relativePath in $requiredPackageFiles) {
 }
 
 $sourceReadme = Join-Path $repo "docs\portable-testing.md"
-Copy-Item -LiteralPath $sourceReadme -Destination $readmePath
+$guide = (Get-Content -LiteralPath $sourceReadme -Raw).Split('## 本机验收与收尾')[0].TrimEnd()
+Set-Content -LiteralPath $readmePath -Value $guide -Encoding utf8
 
 $forbiddenNames = @(".env", "bootstrap-admin.json", "control.db", "edge_config.db", "edge-agent.dpapi", "local-settings.dpapi", "web-secret.dpapi")
 $forbiddenExtensions = @(".log", ".db", ".sqlite", ".sqlite3", ".pem", ".pfx", ".p12", ".key", ".ppk", ".secret", ".dpapi", ".session")

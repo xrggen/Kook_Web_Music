@@ -114,6 +114,11 @@ a = Analysis(
 )
 protected_runtime_suffixes = {".pem", ".key", ".pfx", ".p12", ".jks", ".keystore"}
 a.datas = [entry for entry in a.datas if Path(entry[0]).suffix.casefold() not in protected_runtime_suffixes]
+# Dependency discovery also collects FFmpeg DLLs at the root. They are needed
+# only beside the media executables; keep that single approved copy.
+media_dlls = {Path(row['path']).name for row in MEDIA['assets'] if row['path'].endswith('.dll')}
+a.binaries = [entry for entry in a.binaries if Path(entry[0]).name not in media_dlls
+              or entry[0].replace('\\', '/').startswith('windows/ffmpeg/bin/')]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,

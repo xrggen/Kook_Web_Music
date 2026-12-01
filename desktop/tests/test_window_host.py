@@ -2,9 +2,25 @@ import unittest
 from unittest import mock
 
 from desktop.window_host import RESIZE_EDGES, WindowControls
+from desktop.native_frame import FRAME_STYLE_MASK, configure_native_frame, without_system_frame
 
 
 class WindowHostTests(unittest.TestCase):
+    def test_native_frame_removal_preserves_taskbar_and_window_control_styles(self):
+        styles = FRAME_STYLE_MASK | 0x10000000 | 0x00080000 | 0x00010000 | 0x00020000
+        self.assertEqual(0x100B0000, without_system_frame(styles))
+        window = mock.Mock()
+        window.native.Handle.ToInt64.return_value = 1234
+        from types import SimpleNamespace
+        forms = SimpleNamespace(FormBorderStyle=SimpleNamespace(**{'None': 'borderless'}), Padding=lambda value: value)
+        with mock.patch.dict('sys.modules', {'System.Windows.Forms': forms}), mock.patch('desktop.native_frame.ctypes.WinDLL', create=True) as dll:
+            dll.return_value.GetWindowLongPtrW.return_value = styles
+            configure_native_frame(window)
+            self.assertEqual('borderless', window.native.FormBorderStyle)
+            self.assertEqual(0, window.native.Padding)
+            dll.return_value.SetWindowLongPtrW.assert_called_once_with(1234, -16, without_system_frame(styles))
+            self.assertEqual(2, dll.return_value.DwmSetWindowAttribute.call_count)
+
     def test_window_controls_are_restricted_to_local_document(self):
         controls = WindowControls('http://127.0.0.1:18483')
         window = mock.Mock()

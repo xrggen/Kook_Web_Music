@@ -124,6 +124,7 @@ def renderer_html() -> str:
 
 def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
     import webview
+    from desktop.native_frame import configure_native_frame
 
     controls = DesktopBridge(base_url, profile, restart)
     webview.settings["ALLOW_FILE_URLS"] = False
@@ -133,9 +134,10 @@ def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
     window = webview.create_window(
         title, html=renderer_html(), js_api=controls, width=1280, height=820,
         min_size=(1040, 640), frameless=True, resizable=True, easy_drag=False,
-        shadow=True, background_color="#f4f6fa",
+        shadow=False, background_color="#f4f6fa",
     )
     controls._window = window
+    window.events.before_show += configure_native_frame
     window.events.closed += controls.qr_cancel
 
     def window_state(maximized):
