@@ -33,6 +33,7 @@ def _self_check() -> int:
         resource_root / 'desktop' / 'ui' / 'index.html',
         resource_root / 'desktop' / 'ui' / 'app.css',
         resource_root / 'desktop' / 'ui' / 'app.js',
+        resource_root / 'desktop' / 'ui' / 'playback-clock.js',
         resource_root / 'desktop' / 'ui' / 'mobile-model.js',
     )
     modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options")

@@ -1,11 +1,19 @@
 import unittest
 from unittest import mock
 
-from desktop.window_host import RESIZE_EDGES, WindowControls
+from desktop.window_host import RESIZE_EDGES, WindowControls, renderer_html
 from desktop.native_frame import FRAME_STYLE_MASK, configure_native_frame, without_system_frame
 
 
 class WindowHostTests(unittest.TestCase):
+    def test_renderer_embeds_fractional_progress_clock_before_its_controller(self):
+        html = renderer_html()
+        self.assertNotIn('/*CLIENT_', html)
+        self.assertIn('step="0.01"', html)
+        self.assertIn('id="seek-control"', html)
+        self.assertLess(html.index('root.KookPlaybackClock = Clock'),
+                        html.index('new window.KookPlaybackClock()'))
+
     def test_native_frame_removal_preserves_taskbar_and_window_control_styles(self):
         styles = FRAME_STYLE_MASK | 0x10000000 | 0x00080000 | 0x00010000 | 0x00020000
         self.assertEqual(0x100B0000, without_system_frame(styles))

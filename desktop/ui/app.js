@@ -7,6 +7,8 @@
   const state = {page:'play',platform:'wy',libraryPlatform:'wy',guild:'',channel:'',guilds:[],channels:[],queue:[],modes:{},active:{},songs:[],searchDone:false,searchQuery:'',identity:null,online:false,refreshing:false,pageVersion:0,qrVersion:0};
   const titles = {play:['播放控制','让音乐连接每个频道'],library:['我的曲库','收藏的旋律，在这里相遇'],accounts:['平台账号','连接你的音乐世界'],settings:['应用设置','把工作台调整成你习惯的样子'],diagnostics:['运行状态','播放、连接与服务，一目了然']};
   let api, toastTimer, qrTimer;
+  const playbackClock = new window.KookPlaybackClock();
+  let playbackGeneration = 0, pendingTransport = 0, seekDragging = false, seekPreview = 0, seekContext = '', progressFrame = 0, lastInputUpdate = 0;
   function node(tag, cls, text) { const el=document.createElement(tag); if(cls)el.className=cls; if(text!==undefined)el.textContent=text; return el; }
   function button(text, fn, cls='') { const el=node('button',cls,text);el.type='button';el.addEventListener('click',()=>perform(el,fn));return el; }
   function panel(title) { const el=node('section','panel');if(title){const head=node('div','panel-heading');head.append(node('h2','',title));el.append(head);}return el; }
@@ -14,16 +16,51 @@
   function toast(text) { $('toast').textContent=text;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,4500); }
   async function perform(el,fn) { if(el.disabled)return;el.disabled=true;try{await fn();}catch(e){toast(e.message||'操作未完成，请重试');}finally{el.disabled=false;} }
   async function request(action,body={},query={}) { if(!api)throw new Error('客户端正在初始化');const result=await api.request(action,{json:body,query});if(!result?.ok){if(result?.code==='SERVICE_UNAVAILABLE')setOnline(false,result.error);throw new Error(result?.error||'操作未完成');}return result.data; }
-  function setOnline(online,message='播放服务暂时不可用，你仍可切换功能和调整外观。') { state.online=online;$('service-state').textContent=online?'播放服务已连接':'播放服务离线';$('service-dot').classList.toggle('online',online);$('service-banner').hidden=online;$('service-error').textContent=message; }
+  function setOnline(online,message='播放服务暂时不可用，你仍可切换功能和调整外观。') { state.online=online;if(!online)playbackClock.freeze();$('service-state').textContent=online?'播放服务已连接':'播放服务离线';$('service-dot').classList.toggle('online',online);$('service-banner').hidden=online;$('service-error').textContent=message; }
   function target() { if(!state.guild||!state.channel)throw new Error('请先在右侧选择服务器和语音频道');return {guild_id:state.guild,channel_id:state.channel}; }
-  async function command(action,body={}) { await request(action,{...target(),...body});await refreshPlayback(); }
+  async function command(action,body={}) {
+    const selected=target(), transport=['playback.seek','playback.pause','playback.resume','playback.stop','playback.skip','playback.join','playback.leave'].includes(action);
+    if(transport){pendingTransport++;playbackGeneration++;if(action==='playback.seek')playbackClock.seek(body.position);else if(action!=='playback.resume'&&action!=='playback.join')playbackClock.freeze();paintProgress(true);startProgressFrames();}
+    try { await request(action,{...selected,...body}); }
+    finally { if(transport)pendingTransport--; }
+    await refreshPlayback();
+  }
   function options(select,rows,selected,placeholder) { select.replaceChildren(new Option(placeholder,''));for(const row of rows)select.add(new Option(M.text(row.name)||M.text(row.id),M.text(row.id)));select.value=selected; }
   async function loadGuilds() { const d=await request('guild.list');state.guilds=(d.guilds||[]).filter(r=>M.validId(r.id));if(!state.guilds.some(g=>String(g.id)===state.guild))state.guild=state.guilds.length===1?String(state.guilds[0].id):'';options($('guild'),state.guilds,state.guild,'请选择服务器');await loadChannels(); }
   async function loadChannels() { const guild=state.guild;state.channels=[];if(guild){const d=await request('channel.list',{}, {guild_id:guild});if(guild!==state.guild)return;state.channels=(d.channels||[]).filter(r=>M.validId(r.id));}if(!state.channels.some(c=>String(c.id)===state.channel))state.channel='';options($('channel'),state.channels,state.channel,'请选择语音频道');await refreshPlayback(); }
   async function refreshIdentity() { const d=await request('runtime.identity');state.identity=d;$('bot-name').textContent=d.verified?(M.text(d.name)||'KOOK Bot'):'尚未配置机器人';$('bot-detail').textContent=d.verified?'ID · '+M.text(d.bot_id):'在应用设置中填写 Bot Token'; }
   async function refreshCloud() { try { const d=await request('cloud.status'),e=d.edge||{};const names={connected:'云端已连接',connecting:'正在连接',disabled:'尚未启用',disconnected:'连接已断开',configuration_error:'配置需要检查',local_runtime_unavailable:'等待本地服务',starting:'正在启动'};$('cloud-state').textContent=names[e.state]||'等待连接';$('cloud-dot').classList.toggle('online',e.state==='connected');$('cloud-detail').textContent=e.state==='connected'?'远程控制通道正常'+(e.latency_ms!=null?' · '+Number(e.latency_ms)+' ms':''):(e.last_error_code==='TLS_CERTIFICATE_ERROR'?'云端证书校验失败，请检查远端证书。':e.last_error_code==='PROTOCOL_MISMATCH'?'Cloud 协议版本不兼容，请升级云端。':'在应用设置中检查云端配对和连接配置。');}catch{$('cloud-state').textContent='暂时不可用';$('cloud-dot').classList.remove('online');} }
-  async function refreshPlayback() { const guild=state.guild,channel=state.channel;if(!guild||!channel){state.queue=[];state.modes={};state.active={};renderPlayer();if(state.page==='play')renderQueue();return;}const [d,a]=await Promise.all([request('playlist.current',{}, {guild_id:guild,channel_id:channel}),request('channel.active',{}, {guild_id:guild})]);if(channel!==state.channel||guild!==state.guild)return;state.queue=M.playlistRows(d.playlist);state.modes=d.playback_modes||{};state.active=a.active||{};renderPlayer();if(state.page==='play')renderQueue(); }
-  function renderPlayer() { const now=state.queue.find(r=>r.playing),status=state.active[state.channel];$('track-name').textContent=now?.name||'还没有正在播放的音乐';$('track-artist').textContent=now?.artist||'搜索歌曲，添加到频道队列';$('elapsed').textContent=M.duration(now?.position);$('duration').textContent=M.duration(now?.duration);$('seek').max=String(now?.duration||100);$('seek').value=String(now?.position||0);$('seek').disabled=!now?.duration;icon($('play-pause'),status==='playing'?'pause':'play');for(const [id,key] of [['single-repeat','single_repeat'],['list-repeat','playlist_repeat']]){$(id).classList.toggle('active',!!state.modes[key]);$(id).setAttribute('aria-pressed',String(!!state.modes[key]));}const names={playing:'正在播放',paused:'已暂停',connected:'已连接',idle:'空闲'};$('channel-state').textContent=state.channel?(names[status]||'尚未加入此频道'):'未选择频道';$('output-channel').textContent=state.channels.find(c=>String(c.id)===state.channel)?.name||'未连接频道'; }
+  async function refreshPlayback() {
+    if(pendingTransport)return;
+    const guild=state.guild,channel=state.channel,generation=++playbackGeneration;
+    if(!guild||!channel){state.queue=[];state.modes={};state.active={};playbackClock.clear();seekDragging=false;renderPlayer();if(state.page==='play')renderQueue();return;}
+    let sampledAt=performance.now();
+    const [d,a]=await Promise.all([request('playlist.current',{}, {guild_id:guild,channel_id:channel}).then(data=>{sampledAt=performance.now();return data;}),request('channel.active',{}, {guild_id:guild})]);
+    if(generation!==playbackGeneration||channel!==state.channel||guild!==state.guild)return;
+    state.queue=M.playlistRows(d.playlist);state.modes=d.playback_modes||{};state.active=a.active||{};
+    const now=state.queue.find(row=>row.playing),key=now?JSON.stringify([guild,channel,now.name,now.artist,now.duration]):'';
+    if(key!==playbackClock.key)seekDragging=false;
+    playbackClock.sync({key,position:now?.position,duration:now?.duration,running:state.online&&state.active[channel]==='playing'},sampledAt);
+    renderPlayer();if(state.page==='play')renderQueue();
+  }
+  function paintProgress(forceInput=false) {
+    const input=$('seek'),duration=playbackClock.duration,value=seekDragging?Math.min(duration,Math.max(0,seekPreview)):playbackClock.value();
+    const control=$('seek-control'),disabled=!duration||!state.online||pendingTransport>0;
+    input.disabled=disabled;control.dataset.disabled=String(disabled);
+    const max=String(duration||100);if(input.max!==max)input.max=max;
+    control.style.setProperty('--progress',String(duration?value/duration:0));
+    if(!seekDragging&&(forceInput||performance.now()-lastInputUpdate>=100)){input.value=String(value);lastInputUpdate=performance.now();}
+    const elapsed=M.duration(value),total=M.duration(duration),description=elapsed+' / '+total;
+    if($('elapsed').textContent!==elapsed)$('elapsed').textContent=elapsed;
+    if($('duration').textContent!==total)$('duration').textContent=total;
+    if(input.getAttribute('aria-valuetext')!==description)input.setAttribute('aria-valuetext',description);
+  }
+  function startProgressFrames() {
+    if(progressFrame||document.hidden||!playbackClock.running)return;
+    function frame(){progressFrame=0;if(document.hidden)return;paintProgress();if(playbackClock.running&&playbackClock.value()<playbackClock.duration)progressFrame=requestAnimationFrame(frame);}
+    progressFrame=requestAnimationFrame(frame);
+  }
+  function renderPlayer() { const now=state.queue.find(r=>r.playing),status=state.active[state.channel];$('track-name').textContent=now?.name||'还没有正在播放的音乐';$('track-artist').textContent=now?.artist||'搜索歌曲，添加到频道队列';paintProgress(true);startProgressFrames();icon($('play-pause'),status==='playing'?'pause':'play');for(const [id,key] of [['single-repeat','single_repeat'],['list-repeat','playlist_repeat']]){$(id).classList.toggle('active',!!state.modes[key]);$(id).setAttribute('aria-pressed',String(!!state.modes[key]));}const names={playing:'正在播放',paused:'已暂停',connected:'已连接',idle:'空闲'};$('channel-state').textContent=state.channel?(names[status]||'尚未加入此频道'):'未选择频道';$('output-channel').textContent=state.channels.find(c=>String(c.id)===state.channel)?.name||'未连接频道'; }
   function tabs(selected,fn) { const el=node('div','tabs');for(const p of M.PLATFORMS)el.append(button(p.name,()=>fn(p.id),p.id===selected?'active':''));return el; }
   function songRow(song,index,actions,playing=false) { const row=node('div','row'+(playing?' now':'')),copy=node('div','row-text');row.append(node('span','number',playing?'♫':String(index+1).padStart(2,'0')));copy.append(node('strong','',song.name),node('small','',song.artist||song.album||''));row.append(copy,...actions);return row; }
   function renderQueue() { const root=$('queue-rows');if(!root)return;root.replaceChildren();$('queue-count').textContent=state.queue.length+' 首';if(!state.queue.length){empty(root,'队列还是空的，添加一首你喜欢的歌吧');return;}state.queue.forEach((song,i)=>{const actions=[];if(song.queueIndex!==null&&!song.playing){actions.push(button('下一首',()=>command('playlist.promote',{index:song.queueIndex}),'subtle'),button('移除',()=>command('playlist.remove',{index:song.queueIndex}),'subtle'));}root.append(songRow(song,i,actions,song.playing));}); }
@@ -43,7 +80,7 @@
     const [local,remote]=await Promise.allSettled([request('settings.get'),request('cloud.config')]);if(version!==state.pageVersion)return;if(remote.status==='fulfilled')url.value=remote.value.config?.cloud_origin||'';if(local.status!=='fulfilled'){note.textContent='无法读取机器人配置，播放服务恢复后可重试。';return;}const d=local.value;for(const key of Object.keys(ids))ids[key].value=d.settings?.[key]||'';unrestricted.checked=d.settings?.BOT_ALLOW_UNRESTRICTED===true;note.textContent=(d.bot_token_configured?'Bot Token 已配置，原值不会回显。':'尚未配置 Bot Token。')+' ID 使用逗号分隔。保存后重启服务生效，重启会清空内存队列。';
     actions.append(button('保存配置',async()=>{const payload={BOT_ALLOW_UNRESTRICTED:unrestricted.checked};for(const key of Object.keys(ids))payload[key]=ids[key].value.trim();if(token.value.trim())payload.bot_token=token.value.trim();await request('settings.save',payload);token.value='';toast('配置已保存，请重启服务后生效');},'primary'),button('重启播放服务',restartService)); }
   function applyTheme(theme) { document.documentElement.dataset.theme=theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;state.theme=theme; }
-  async function renderDiagnostics(root,version) { const shell=panel('客户端'),status=node('div','status-row');status.append(node('span','','窗口与操作'),node('strong','','独立运行'));shell.append(status,node('p','form-note','服务不可用时，窗口和导航持续可用，可在这里重新连接或重启播放服务。'));const actions=node('div','form-actions');actions.append(button('重新连接',refreshAll,'primary'),button('重启播放服务',restartService));shell.append(actions);root.append(shell);const service=panel('播放服务');root.append(service);try{const [identity,stats]=await Promise.all([request('runtime.identity'),request('runtime.stats')]);if(version!==state.pageVersion)return;const values=[['连接状态','已连接'],['机器人',identity.verified?(M.text(identity.name)||M.text(identity.bot_id)):'待配置'],['活跃频道',String(stats.stats?.active_guilds??'—')],['版本','v3.0.0-alpha1.5']];for(const [label,value] of values){const row=node('div','status-row');row.append(node('span','',label),node('strong','',value));service.append(row);}}catch{empty(service,'播放服务离线，请检查配置后重试。','!');} }
+  async function renderDiagnostics(root,version) { const shell=panel('客户端'),status=node('div','status-row');status.append(node('span','','窗口与操作'),node('strong','','独立运行'));shell.append(status,node('p','form-note','服务不可用时，窗口和导航持续可用，可在这里重新连接或重启播放服务。'));const actions=node('div','form-actions');actions.append(button('重新连接',refreshAll,'primary'),button('重启播放服务',restartService));shell.append(actions);root.append(shell);const service=panel('播放服务');root.append(service);try{const [identity,stats]=await Promise.all([request('runtime.identity'),request('runtime.stats')]);if(version!==state.pageVersion)return;const values=[['连接状态','已连接'],['机器人',identity.verified?(M.text(identity.name)||M.text(identity.bot_id)):'待配置'],['活跃频道',String(stats.stats?.active_guilds??'—')],['版本','v3.0.0-alpha1.6']];for(const [label,value] of values){const row=node('div','status-row');row.append(node('span','',label),node('strong','',value));service.append(row);}}catch{empty(service,'播放服务离线，请检查配置后重试。','!');} }
   async function restartService() { if(!await ask('重启播放服务会断开语音连接并清空内存播放队列，是否继续？'))return;setOnline(false,'正在重启播放服务，请稍候…');const result=await api.restart_service();if(!result?.ok)throw new Error(result?.error||'重启失败');await refreshAll();renderPage();toast('播放服务已重新启动'); }
   async function refreshAll() { if(state.refreshing)return;state.refreshing=true;try { await refreshIdentity();setOnline(true);await Promise.allSettled([loadGuilds(),refreshCloud()]); }catch(e){setOnline(false,e.message);}finally{state.refreshing=false;} }
   async function showQR(platform) { closeQR();const version=++state.qrVersion;$('qr-title').textContent=M.PLATFORMS.find(p=>p.id===platform).fullName+' · 扫码连接';$('qr-box').textContent='正在生成二维码…';$('qr-state').textContent='请使用对应平台手机应用扫码';$('qr-dialog').showModal();const d=await api.qr_create(platform);if(version!==state.qrVersion)return;if(!d?.ok){$('qr-box').textContent=d?.error||'二维码获取失败';return;}const src=d.data?.image;if(typeof src!=='string'||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src)){$('qr-box').textContent='二维码格式不受支持，请重试';return;}const img=node('img');img.src=src;img.alt='平台登录二维码';$('qr-box').replaceChildren(img);async function poll(){if(version!==state.qrVersion)return;const result=await api.qr_poll(platform);if(version!==state.qrVersion)return;if(!result?.ok){$('qr-state').textContent=result?.error||'状态查询失败，请重新扫码';return;}const status=result.data?.status;$('qr-state').textContent={waiting:'等待扫码',scanned:'已扫码，请在手机上确认',success:'连接成功',expired:'二维码已过期，请关闭后重新生成'}[status]||'等待扫码';if(status==='success'){closeQR();toast('平台账号已连接');if(state.page==='accounts'||state.page==='library')renderPage();}else if(status!=='expired')qrTimer=setTimeout(poll,2000);}qrTimer=setTimeout(poll,1800); }
@@ -61,12 +98,21 @@
     edge.addEventListener('pointerup',e=>{if(!gesture)return;const g=gesture;g.dx=e.screenX-g.sx;g.dy=e.screenY-g.sy;gesture=null;apply(g);if(edge.hasPointerCapture(e.pointerId))edge.releasePointerCapture(e.pointerId);});
     edge.addEventListener('pointercancel',()=>{gesture=null;});
   });
-  $('guild').addEventListener('change',()=>perform($('guild'),async()=>{state.guild=$('guild').value;state.channel='';await loadChannels();}));
-  $('channel').addEventListener('change',()=>perform($('channel'),async()=>{state.channel=$('channel').value;await refreshPlayback();}));
+  function clearPlaybackTarget(){playbackGeneration++;state.queue=[];state.modes={};state.active={};playbackClock.clear();seekDragging=false;renderPlayer();if(state.page==='play')renderQueue();}
+  $('guild').addEventListener('change',()=>perform($('guild'),async()=>{state.guild=$('guild').value;state.channel='';clearPlaybackTarget();await loadChannels();}));
+  $('channel').addEventListener('change',()=>perform($('channel'),async()=>{state.channel=$('channel').value;clearPlaybackTarget();await refreshPlayback();}));
   $('join').addEventListener('click',()=>perform($('join'),()=>command('playback.join')));$('leave').addEventListener('click',()=>perform($('leave'),()=>command('playback.leave')));
   $('play-pause').addEventListener('click',()=>perform($('play-pause'),()=>command(state.active[state.channel]==='playing'?'playback.pause':'playback.resume')));
   for(const [id,action] of [['skip','playback.skip'],['stop','playback.stop'],['single-repeat','playlist.single_repeat'],['list-repeat','playlist.repeat']])$(id).addEventListener('click',()=>perform($(id),()=>command(action)));
-  $('seek').addEventListener('change',()=>perform($('seek'),()=>command('playback.seek',{position:Number($('seek').value)})));
+  function beginSeek(){if(!seekDragging)seekContext=playbackClock.key;seekDragging=true;seekPreview=Number($('seek').value);}
+  $('seek').addEventListener('pointerdown',beginSeek);
+  $('seek').addEventListener('input',()=>{beginSeek();paintProgress();});
+  $('seek').addEventListener('change',()=>{const position=Number($('seek').value),context=seekContext;seekDragging=false;if(!context||context!==playbackClock.key){paintProgress();return;}perform($('seek'),()=>command('playback.seek',{position}));});
+  $('seek').addEventListener('pointerup',()=>setTimeout(()=>{if(seekDragging){seekDragging=false;paintProgress();}},0));
+  $('seek').addEventListener('pointercancel',()=>{seekDragging=false;seekContext='';paintProgress();});
+  $('seek').addEventListener('blur',()=>{seekDragging=false;paintProgress();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(progressFrame);progressFrame=0;}else{startProgressFrames();if(api&&state.online)refreshPlayback().catch(e=>setOnline(false,e.message));}});
+  startProgressFrames();
   $('retry').addEventListener('click',()=>perform($('retry'),refreshAll));$('refresh').addEventListener('click',()=>perform($('refresh'),async()=>{await refreshAll();if(state.page!=='play')renderPage();}));$('qr-close').addEventListener('click',closeQR);$('qr-dialog').addEventListener('cancel',e=>{e.preventDefault();closeQR();});
   document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault();});
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(state.theme==='system')applyTheme('system');});

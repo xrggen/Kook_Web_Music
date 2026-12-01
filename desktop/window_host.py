@@ -119,7 +119,7 @@ def renderer_html() -> str:
     if not model.is_file():
         model = folder.parents[1] / 'wechat-miniapp' / 'utils' / 'mobile-model.js'
     normalizer = '(function(){const module={exports:{}};' + model.read_text(encoding='utf-8') + ';window.KookModel=module.exports;})();'
-    return (folder / 'index.html').read_text(encoding='utf-8').replace('/*CLIENT_CSS*/', (folder / 'app.css').read_text(encoding='utf-8')).replace('/*CLIENT_MODEL*/', normalizer).replace('/*CLIENT_JS*/', (folder / 'app.js').read_text(encoding='utf-8'))
+    return (folder / 'index.html').read_text(encoding='utf-8').replace('/*CLIENT_CSS*/', (folder / 'app.css').read_text(encoding='utf-8')).replace('/*CLIENT_MODEL*/', normalizer).replace('/*CLIENT_CLOCK*/', (folder / 'playback-clock.js').read_text(encoding='utf-8')).replace('/*CLIENT_JS*/', (folder / 'app.js').read_text(encoding='utf-8'))
 
 
 def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
