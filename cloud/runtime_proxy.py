@@ -78,7 +78,9 @@ class RuntimeProxy:
 
     def _cache_response(self, agent_id, action):
         connected = self.hub.is_connected(agent_id)
-        if action == "channel.active" and connected:
+        # Playback reads must reflect a completed write immediately. A periodic
+        # snapshot can still contain the empty queue from before an add/join.
+        if action in {"channel.active", "playlist.current"} and connected:
             return None
         state = self.hub.state_snapshot(agent_id)
         if not state:

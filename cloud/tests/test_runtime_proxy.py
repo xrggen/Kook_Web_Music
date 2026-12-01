@@ -26,7 +26,7 @@ class FakeHub:
             "last_event_at": time.time(),
             "runtime_at": time.time(),
             "full": {},
-            "runtime": {"active": {"guild-1": {}}},
+            "runtime": {"active": {"guild-1": {}}, "playlists": {"channel-1": {"playlist": []}}},
         }
 
     def call(self, agent_id: str, action: str, payload: dict, timeout: float, command_id=None, expected_context=None):
@@ -88,6 +88,27 @@ class RuntimeProxyTests(RegistryFixture):
         assert response.get_json()["active"] == {"channel-1": "connected"}
         assert len(hub.calls) == 1
         assert hub.calls[0][1] == "channel.active"
+
+    def test_connected_playlist_reads_live_even_when_an_empty_snapshot_is_fresh(self):
+        hub = FakeHub(connected=True)
+        hub.call = mock.Mock(return_value={"ok": True, "payload": {"status": 200, "json": {
+            "success": True, "playlist": [{"name": "Actual song", "playing": True}]}}})
+        app = Flask(__name__)
+        with app.test_request_context('/api/playlist/current?guild_id=guild-1&channel_id=channel-1'):
+            response, status = RuntimeProxy(hub, FakeAuth()).invoke('playlist.current', 'bot-a')
+        self.assertEqual(200, status)
+        self.assertEqual('Actual song', response.get_json()['playlist'][0]['name'])
+        self.assertEqual('playlist.current', hub.call.call_args.args[1])
+
+    def test_disconnected_playlist_retains_an_explicitly_stale_snapshot(self):
+        hub = FakeHub(connected=False)
+        app = Flask(__name__)
+        with app.test_request_context('/api/playlist/current?guild_id=guild-1&channel_id=channel-1'):
+            response, status = RuntimeProxy(hub, FakeAuth()).invoke('playlist.current', 'bot-a')
+        self.assertEqual(200, status)
+        self.assertEqual([], response.get_json()['playlist'])
+        self.assertTrue(response.get_json()['edge_stale'])
+        self.assertEqual([], hub.calls)
 
 
     def test_disconnected_channel_active_keeps_cached_offline_fallback(self):

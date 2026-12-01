@@ -347,37 +347,55 @@ function getSelectedChannelName() {
 }
 
 async function loadPlaylist(channelId = currentChannelId, options = {}) {
-    if (!channelId) {
+    const sequence = ++playlistRequestSequence;
+    if (!currentGuildId || !currentChannelId || !channelId) {
         updatePlaylist([]);
         updatePlaybackModes({});
         return;
     }
 
+    const requestGuildId = String(currentGuildId);
     const requestChannelId = String(channelId);
-    const sequence = ++playlistRequestSequence;
+    if (requestChannelId !== String(currentChannelId)) return;
+    const isCurrent = () => sequence === playlistRequestSequence &&
+        requestGuildId === String(currentGuildId) && requestChannelId === String(currentChannelId);
 
     try {
-        const data = await requestJSON(
-            `/api/playlist/current?channel_id=${encodeURIComponent(requestChannelId)}`
-        );
-        if (
-            sequence !== playlistRequestSequence ||
-            requestChannelId !== String(currentChannelId)
-        ) {
-            return;
-        }
+        const query = new URLSearchParams({ guild_id: requestGuildId, channel_id: requestChannelId });
+        const [data, status] = await Promise.all([
+            requestJSON(`/api/playlist/current?${query}`),
+            requestJSON(`/api/channels/active?guild_id=${encodeURIComponent(requestGuildId)}`).catch(() => null)
+        ]);
+        if (!isCurrent()) return;
         if (!data.success) {
             throw new Error(data.error || '播放列表加载失败');
         }
         updatePlaylist(data.playlist || []);
         updatePlaybackModes(data.playback_modes || {});
+        if (status?.success) updateChannelActivity(status.active || {});
     } catch (error) {
+        if (!isCurrent()) return;
         if (!options.quiet) {
             showError(error.message);
         } else {
             console.warn('静默刷新播放列表失败:', error);
         }
     }
+}
+
+function updateChannelActivity(active) {
+    currentChannels = currentChannels.map(channel => ({
+        ...channel, active: Boolean(active[channel.id]), playing: active[channel.id] === 'playing'
+    }));
+    const select = document.getElementById('voice-channel-select');
+    for (const option of select.options) {
+        const channel = currentChannels.find(row => row.id === option.value);
+        if (!channel) continue;
+        option.dataset.active = String(channel.active);
+        option.dataset.playing = String(channel.playing);
+        option.textContent = (channel.active ? `${channel.playing ? '正在播放' : '已连接'} · ` : '') + (channel.name || '未命名语音频道');
+    }
+    updateTargetUI();
 }
 
 function updatePlaylist(playlist) {

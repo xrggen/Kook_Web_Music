@@ -174,6 +174,16 @@ class CloudAuthorizationTests(RegistryFixture):
         self.assertEqual(409,self.client.get("/api/search?keyword=test").status_code)
         self.assertEqual([],self.hub.calls)
 
+    def test_playlist_requires_complete_target_then_reads_the_selected_bot(self):
+        missing=self.client.get('/api/bots/bot-a/playlist/current?channel_id=channel')
+        self.assertEqual(400,missing.status_code)
+        self.assertEqual([],self.hub.calls)
+        result=self.client.get('/api/bots/bot-a/playlist/current?guild_id=guild&channel_id=channel')
+        self.assertEqual(200,result.status_code)
+        self.assertEqual('agent-a',self.hub.calls[-1][0])
+        self.assertEqual('playlist.current',self.hub.calls[-1][1])
+        self.assertEqual({'guild_id':'guild','channel_id':'channel'},self.hub.calls[-1][2]['query'])
+
     def test_same_resource_routes_to_selected_bot_and_repeat_write_is_deduplicated(self):
         body={"guild_id":"guild","channel_id":"channel"}
         for _ in range(2):

@@ -197,4 +197,4 @@ watchdog 不负责重置 Web 用户或 SQLite。
 
 Edge 保持一条活动连接，优先尝试上次成功端口。网络超时或拒绝时轮换候选端口，全池失败后退避。认证、证书和协议错误需修正配置。动态设置以 Edge 持久化配置为准，修改后重连 Agent。
 
-Cloud 经过 HTTP 鉴权和 Scope 校验后才路由请求。常用读操作可以使用有时效的 Edge 状态缓存。搜索和写动作走实时 RPC，Edge 离线时返回错误。协议拒绝任意 URL、文件操作及通用命令执行。公网端口和 TLS 见 [部署指南](cloud-edge-deployment.md)。
+Cloud 经过 HTTP 鉴权和 Scope 校验后才路由请求。服务器与频道列表可以使用有时效的 Edge 状态缓存；Edge 在线时，当前队列和频道播放状态走实时 RPC，避免写操作成功后仍显示旧快照。离线时保留明确标记 `edge_stale` 的只读快照。搜索和写动作走实时 RPC，Edge 离线时返回错误。协议拒绝任意 URL、文件操作及通用命令执行。公网端口和 TLS 见 [部署指南](cloud-edge-deployment.md)。
