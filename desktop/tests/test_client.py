@@ -63,21 +63,10 @@ class DesktopClientTests(unittest.TestCase):
         self.assertEqual("1", environment["KOOK_MUSIC_SKIP_DOTENV"])
         self.assertEqual("1", environment["KOOK_MUSIC_PORTABLE_GUARDIAN"])
 
-    def test_initial_password_policy(self):
-        self.assertTrue(client.valid_initial_password("SyntheticPass!23"))
-        for value in ("Short!1", "NoSpecial123", "nouppercase!23", "UPPERCASE!23", "a" * 129 + "A!"):
-            with self.subTest(value=value):
-                self.assertFalse(client.valid_initial_password(value))
-
-    def test_app_window_uses_isolated_profile_and_loopback_url(self):
-        command = client.browser_command(
-            Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe"),
-            Path("C:/shared/kookmusic-v3/profile"),
-            18483,
-        )
-        self.assertIn("--app=http://127.0.0.1:18483/dashboard", command)
-        self.assertIn("--user-data-dir=C:\\shared\\kookmusic-v3\\profile", command)
-        self.assertNotIn("--remote-debugging-port", " ".join(command))
+    def test_desktop_startup_has_no_password_bootstrap(self):
+        environment = client.service_environment(Path('C:/portable/userdata'), 'instance', 18483)
+        self.assertNotIn('INITIAL_ADMIN_PASSWORD', environment)
+        self.assertNotIn('INITIAL_ADMIN_USERNAME', environment)
 
     def test_rejects_invalid_port(self):
         for value in ("", "0", "1023", "65536", "-1", "18473/path"):

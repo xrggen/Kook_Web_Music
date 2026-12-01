@@ -36,6 +36,9 @@ def _load_configuration(platform_dir: Path):
         load_dotenv(edge_env, override=True)
 
     os.environ.setdefault("EDGE_LOCAL_WEB_HOST", "127.0.0.1")
+    if sys.platform == 'win32':
+        os.environ['EDGE_LOCAL_WEB_HOST'] = '127.0.0.1'
+        os.environ['KOOK_MUSIC_EDGE_LOCAL_OPEN'] = '1'
     os.environ.setdefault("EDGE_LOCAL_PORT", os.environ.get("PORT", "18473"))
     os.environ["HOST"] = os.environ["EDGE_LOCAL_WEB_HOST"]
     os.environ["PORT"] = os.environ["EDGE_LOCAL_PORT"]
@@ -112,7 +115,7 @@ def main() -> None:
     platform_run.start_music_api()
     platform_run.start_qq_music_api()
 
-    application = create_app()
+    application = create_app(local_desktop=sys.platform == 'win32')
     # Frozen top-level Python modules live at _MEIPASS/app.py, while the
     # product assets intentionally retain their windows/ or Ubuntu/ directory.
     application.template_folder = str(platform_dir / 'templates')

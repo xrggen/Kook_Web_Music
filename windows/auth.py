@@ -782,6 +782,8 @@ def ensure_channel(
 
 def sync_guild(kook_guild_id: str, name: str = "") -> int:
     """保存从 KOOK API 获取的服务器信息。"""
+    if has_request_context() and current_app.config.get("WINDOWS_EDGE_LOCAL_OPEN"):
+        return 0
     return ensure_guild(kook_guild_id, name=name)
 
 
@@ -792,6 +794,8 @@ def sync_channel(
     channel_type: str = "voice",
 ) -> int:
     """保存 KOOK API 已确认的频道归属，并原子修正已有频道范围。"""
+    if has_request_context() and current_app.config.get("WINDOWS_EDGE_LOCAL_OPEN"):
+        return 0
     with closing(_connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         guild_db_id = ensure_guild(kook_guild_id, db=db)
@@ -1717,6 +1721,10 @@ def _context():
 
 def register_auth(app) -> None:
     if app.config.get("_AUTH_REGISTERED"):
+        return
+    if app.config.get("WINDOWS_EDGE_LOCAL_OPEN"):
+        from edge.local_access import register_local_access
+        register_local_access(app)
         return
     init_database()
     app.add_url_rule("/login", "auth_login", _login, methods=["GET", "POST"])

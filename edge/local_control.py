@@ -3,6 +3,7 @@ from __future__ import annotations
 from contextlib import closing
 
 import importlib
+import os
 import secrets
 import sys
 import threading
@@ -29,6 +30,7 @@ class LocalControlClient:
         self.port = int(port)
         self.base_url = f"http://127.0.0.1:{self.port}"
         self._session = requests.Session()
+        self._session.trust_env = False
         self._session_lock = threading.RLock()
         self._issued_at = 0.0
         platform_text = str(self.platform_dir)
@@ -37,6 +39,8 @@ class LocalControlClient:
         self.auth = importlib.import_module("auth")
 
     def _provision_service_session(self) -> None:
+        if os.environ.get('KOOK_MUSIC_EDGE_LOCAL_OPEN') == '1':
+            return
         now = int(time.time())
         token = secrets.token_urlsafe(32)
         csrf = secrets.token_urlsafe(32)
@@ -113,6 +117,8 @@ class LocalControlClient:
         self._issued_at = time.monotonic()
 
     def ensure_session(self) -> None:
+        if os.environ.get('KOOK_MUSIC_EDGE_LOCAL_OPEN') == '1':
+            return
         with self._session_lock:
             if self._issued_at == 0.0 or time.monotonic() - self._issued_at >= 12 * 3600:
                 self._provision_service_session()
@@ -162,7 +168,7 @@ class LocalControlClient:
         with self._session_lock:
             try:
                 response = request_once()
-                if response.status_code in {401, 403, 428}:
+                if response.status_code in {401, 403, 428} and os.environ.get('KOOK_MUSIC_EDGE_LOCAL_OPEN') != '1':
                     self._provision_service_session()
                     response = request_once()
             except requests.RequestException as exc:

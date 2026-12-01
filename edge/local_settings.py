@@ -173,7 +173,7 @@ class LocalSettingsStore:
             return
         for key, value in self._read().items():
             os.environ[key] = value
-        if not os.environ.get("SECRET_KEY", "").strip():
+        if not os.environ.get("SECRET_KEY", "").strip() and os.environ.get('KOOK_MUSIC_EDGE_LOCAL_OPEN') != '1':
             if self.web_path.is_file():
                 os.environ["SECRET_KEY"] = _dpapi(self.web_path.read_bytes(), protect=False).decode("utf-8")
             else:

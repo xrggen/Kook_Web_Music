@@ -30,23 +30,18 @@ def _self_check() -> int:
         resource_root / "LICENSE",
         resource_root / "edge" / "templates" / "settings.html",
         resource_root / "edge" / "static" / "edge-settings.js",
+        resource_root / 'desktop' / 'ui' / 'index.html',
+        resource_root / 'desktop' / 'ui' / 'app.css',
+        resource_root / 'desktop' / 'ui' / 'app.js',
+        resource_root / 'desktop' / 'ui' / 'mobile-model.js',
     )
-    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "tkinter")
+    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr")
     missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]
     for module in modules:
         try:
             importlib.import_module(module)
         except Exception:
             missing.append(f"python:{module}")
-    try:
-        import tkinter
-        import tkinter.simpledialog  # noqa: F401
-
-        probe = tkinter.Tk()
-        probe.withdraw()
-        probe.destroy()
-    except Exception:
-        missing.append("python:tkinter-runtime")
     print(json.dumps({"ok": not missing, "missing": missing}, ensure_ascii=True))
     return 0 if not missing else 2
 

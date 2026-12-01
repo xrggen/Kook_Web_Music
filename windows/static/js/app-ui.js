@@ -8,6 +8,7 @@
     };
 
     const THEME_STYLESHEET_ID = 'kook-theme-stylesheet';
+    const DEFAULT_THEME = document.querySelector('meta[name="kook-default-theme"]')?.content === 'light' ? 'light' : 'dark';
     const systemThemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
 
     function ensureThemeStylesheet() {
@@ -39,10 +40,10 @@
 
     function getPreferences() {
         let density = 'comfortable';
-        let theme = 'dark';
+        let theme = DEFAULT_THEME;
         try {
             density = localStorage.getItem(KEYS.density) || 'comfortable';
-            theme = localStorage.getItem(KEYS.theme) || 'dark';
+            theme = localStorage.getItem(KEYS.theme) || DEFAULT_THEME;
         } catch (error) {
             console.warn('无法读取界面偏好:', error);
         }
@@ -50,7 +51,7 @@
             density = 'comfortable';
         }
         if (!['dark', 'light', 'system'].includes(theme)) {
-            theme = 'dark';
+            theme = DEFAULT_THEME;
         }
         return {
             theme,
@@ -80,7 +81,7 @@
     function setPreference(name, value) {
         try {
             if (name === 'theme') {
-                const normalized = ['dark', 'light', 'system'].includes(value) ? value : 'dark';
+                const normalized = ['dark', 'light', 'system'].includes(value) ? value : DEFAULT_THEME;
                 localStorage.setItem(KEYS.theme, normalized);
             } else if (name === 'density') {
                 const normalized = value === 'compact' ? 'compact' : 'comfortable';
@@ -95,7 +96,7 @@
     }
 
     async function setThemePreference(value, origin) {
-        const next = ['dark', 'light', 'system'].includes(value) ? value : 'dark';
+        const next = ['dark', 'light', 'system'].includes(value) ? value : DEFAULT_THEME;
         const before = getPreferences();
         const resolved = resolveTheme(next);
         const reduceMotion = before.reducedMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;

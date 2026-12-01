@@ -134,7 +134,7 @@
                     <div class="surface-heading"><div><span class="page-eyebrow">EDGE LOCAL</span><h2>本地控制面</h2></div></div>
                     <div class="surface-body">
                         <div class="settings-note"><strong>本地 WebUI 独立运行</strong><br>Cloud/WSS 断线不会影响 KOOK Bot、当前播放、自动下一首、音乐平台凭据和本地 WebUI。</div>
-                        <div class="settings-note mt-2"><strong>本地监听</strong><br>默认 127.0.0.1:18473。如需局域网访问，请通过 EDGE_LOCAL_WEB_HOST=0.0.0.0 显式开放，并保留 Web Auth/CSRF 与主机防火墙。</div>
+                        <div class="settings-note mt-2"><strong>本地控制</strong><br>{% if local_desktop_mode|default(false) %}打开即用，无需登录。仅监听本机回环地址；Cloud 连接仍使用独立配对凭据。{% else %}默认 127.0.0.1:18473；其他部署方式请保留 Web 登录和主机访问限制。{% endif %}</div>
                         <div class="settings-note mt-2"><strong>Token 不回显</strong><br>Windows 的 Bot/Agent Token 使用当前用户的 DPAPI 加密保存；API 只返回是否已配置，网页不会读取原值。</div>
                     </div>
                 </section>

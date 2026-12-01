@@ -47,9 +47,11 @@
             <i class="bi bi-hdd-rack-fill"></i><span>系统状态</span>
             <span class="nav-status-dot" id="sidebar-health-dot" aria-hidden="true"></span>
         </a>
+        {% if not local_desktop_mode|default(false) %}
         <a class="app-nav-item{% if active_page == 'users' %} active{% endif %}" href="/users"{% if active_page == 'users' %} aria-current="page"{% endif %}>
             <i class="bi bi-people-fill"></i><span>用户管理</span>
         </a>
+        {% endif %}
         <a class="app-nav-item{% if active_page == 'settings' %} active{% endif %}" href="/settings"{% if active_page == 'settings' %} aria-current="page"{% endif %}>
             <i class="bi bi-gear-fill"></i><span>设置</span>
         </a>
@@ -70,7 +72,7 @@
     </div>
     {% endif %}
 
-    {% if current_user %}
+    {% if current_user and not local_desktop_mode|default(false) %}
     <div class="sidebar-auth-card">
         <span class="sidebar-auth-avatar">{{ current_user.username[:1]|upper }}</span>
         <div class="sidebar-auth-copy">
@@ -105,14 +107,16 @@
             {% if current_user and current_user.role == 'admin' %}
             {% if deployment_role|default('') == 'cloud' %}<a class="mobile-more-link" href="/bots"><span><i class="bi bi-robot"></i></span><div><strong>机器人与客户端</strong><small>配对、绑定和机器人权限</small></div><i class="bi bi-chevron-right"></i></a>{% endif %}
             <a class="mobile-more-link{% if active_page == 'status' %} active{% endif %}" href="/status"><span><i class="bi bi-hdd-rack-fill"></i></span><div><strong>系统状态</strong><small>Bot、Gateway、FFmpeg 与运行会话</small></div><i class="bi bi-chevron-right"></i></a>
-            <a class="mobile-more-link{% if active_page == 'users' %} active{% endif %}" href="/users"><span><i class="bi bi-people-fill"></i></span><div><strong>用户管理</strong><small>角色、播放范围与登录状态</small></div><i class="bi bi-chevron-right"></i></a>
+            {% if not local_desktop_mode|default(false) %}<a class="mobile-more-link{% if active_page == 'users' %} active{% endif %}" href="/users"><span><i class="bi bi-people-fill"></i></span><div><strong>用户管理</strong><small>角色、播放范围与登录状态</small></div><i class="bi bi-chevron-right"></i></a>{% endif %}
             <a class="mobile-more-link{% if active_page == 'settings' %} active{% endif %}" href="/settings"><span><i class="bi bi-gear-fill"></i></span><div><strong>设置</strong><small>主题、密度和动画偏好</small></div><i class="bi bi-chevron-right"></i></a>
             {% endif %}
+            {% if not local_desktop_mode|default(false) %}
             <a class="mobile-more-link" href="/change-password"><span><i class="bi bi-shield-lock-fill"></i></span><div><strong>修改密码</strong><small>更新当前 Web 控制台密码</small></div><i class="bi bi-chevron-right"></i></a>
             <form method="post" action="/logout" class="mobile-more-form">
                 <input type="hidden" name="_csrf" value="{{ csrf_token }}">
                 <button type="submit" class="mobile-more-link mobile-logout-button"><span><i class="bi bi-box-arrow-right"></i></span><div><strong>退出登录</strong><small>注销当前浏览器会话</small></div><i class="bi bi-chevron-right"></i></button>
             </form>
+            {% endif %}
         </div>
     </details>
 </nav>

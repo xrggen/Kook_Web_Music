@@ -1,15 +1,25 @@
-# V3 Windows 客户端首轮实现
+# V3 Windows 客户端
 
-当前绿色版以 Microsoft Edge 应用窗口显示真实控制台，并由本程序启动和监督本实例的 Edge Service。窗口使用独立浏览器资料目录；服务通过应用系列与实例 ID 校验，默认使用本机 18483 端口，不会连到 Cloud 或旧实例。
+客户端使用 WebView2 承载独立的本地界面资源。窗口、导航、页面切换和播放栏属于桌面进程，Service 只提供数据与操作接口。客户端不导航到 Flask 页面；Service 断开或返回错误时，窗口与设置入口继续可用。
 
 ## 启动
 
-1. 从 `KookMusicV3-portable-alpha1.1.zip` 解压 `KookMusicV3` 文件夹，双击 `KookMusicV3.exe`。
-2. 首次启动时为本机管理员输入并确认密码，之后登录本地控制台。
-3. 进入“设置 → 机器人与媒体配置”，填写 KOOK Bot Token 和指令白名单；进入 Cloud 配对/远程节点区域绑定客户端。Bot Token 在当前 Windows 用户 DPAPI 下保存，浏览器端不会接收原值。
+1. 解压整个 `KookMusicV3-portable-alpha1.2.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
+2. 直接进入工作台，默认浅色，无需创建账号、登录或设置密码。无边框标题栏支持拖动、最大化和还原；窗口可通过边缘和四角调整大小。
+3. 在“应用设置”填写 KOOK Bot Token、指令白名单和媒体工具路径，保存后在界面重启播放服务，再选择服务器与语音频道。Cloud 通过 HTTPS 地址与一次性配对码连接。
 
-首次启动密码只通过进程环境初始化，不写入凭据 JSON，也不会出现在命令行或日志中。Bot Token 不显示原值，界面只返回是否已配置；DPAPI 加密配置和 Web 密钥存入 `userdata`。本包固定使用端口 18483/18484/18485，不读取现有 `.env`。服务重启时，用户应关闭并重新打开绿色版；Service 的不可恢复故障由 Guardian 停止整个本实例，提示用户重开。
+Bot Token 由当前 Windows 用户的 DPAPI 加密保存，只显示配置状态。客户端 IPC 限定操作名称与固定接口，不提供任意 URL、脚本或命令执行。二维码轮询参数和平台 Cookie 留在 Python 与 Service 内，界面只接收二维码和结果。Cloud 的登录、角色和权限不受 Windows 本机免登录设置影响。
 
-解压目录在 EXE 同级创建独立 `userdata`，含本机控制数据库、凭据、音乐账号登录态、日志与隔离的 Edge 浏览器资料。播放队列目前只保存在 Service 运行内存中，关闭服务会清空。绿色版固定使用端口 18483–18485；同一电脑本轮只运行一份，其他 Bot 请在另一台电脑测试。不要把 `userdata` 加入 Git。
+EXE 同级的 `userdata` 保存配置、音乐账号状态、日志与 WebView2 资料，不能加入 Git 或打入分发包。旧版认证文件不迁移或删除。播放队列保存在 Service 内存中，关闭或重启服务会清空。绿色版固定使用回环端口 18483–18485；同一电脑本轮只运行一份。窗口关闭仅回收本实例 Windows Job Object 内的 Service 与子进程。
 
-运行依赖和验收步骤见 [绿色版测试说明](../docs/portable-testing.md)。这仍是测试包：Windows 绿色目录包内带 Python，音乐平台连接仍依赖系统 Node/npm 全局 API 与 FFmpeg；Guardian、Service、CloudBridge 三进程和三平台 Python 内建尚未完成。后续目标边界见 [桌面应用评估](../docs/desktop-app-feasibility.md)。
+## 实现入口
+
+| 位置 | 职责 |
+| --- | --- |
+| `ui/index.html`、`ui/app.css`、`ui/app.js` | 独立桌面工作台、视图状态、外观、窗口控件与持续播放栏 |
+| `window_host.py` | WebView2、窗口来源检查、原生窗口操作和缩放 |
+| `bridge.py` | 受限操作 IPC、平台二维码状态隔离、非敏感外观偏好 |
+| `client.py` | Guardian 启动、实例识别、服务重启和自有进程回收 |
+| `portable.spec` | 非敏感资源允许清单与冻结打包 |
+
+运行依赖和验收见 [绿色版测试说明](../docs/portable-testing.md)。此 alpha 仍使用系统 Node/npm 音乐 API 与 FFmpeg，尚未完成三平台能力内建和 Guardian、Service、CloudBridge 的最终三进程拆分。

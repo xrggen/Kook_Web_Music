@@ -1,6 +1,6 @@
 # V3 Windows Edge 桌面界面规划
 
-本方案对应 `kookmusic-v3` 的目标桌面应用。首轮实现已接入现有 Edge 控制台，后续仍按本文迭代。**产品视觉与 Cloud 控制台一致**：同一品牌、深浅主题、紫色强调色和页面组件。窗口结构、入场、弹层和主题切换动效参照 [ScreenShare-MainTask 的 Windows 客户端](https://github.com/xrggen/gen_ScreenShare)。可直接打开 [交互原型](prototypes/v3-windows-edge.html) 检视目标布局、主题、播放控件和故障状态；原型只含虚构演示数据，不发网络请求。
+本方案对应 `kookmusic-v3` 的目标桌面应用。alpha1.2 已将窗口、导航和播放栏从服务页面中拆出，当前行为见 [客户端说明](../desktop/README.md)；本文其余部分描述后续设计目标。**产品视觉与 Cloud 控制台一致**：同一品牌、深浅主题、紫色强调色和页面组件。窗口结构、入场、弹层和主题切换动效参照 [ScreenShare-MainTask 的 Windows 客户端](https://github.com/xrggen/gen_ScreenShare)。可直接打开 [交互原型](prototypes/v3-windows-edge.html) 检视目标布局、主题、播放控件和故障状态；原型只含虚构演示数据，不发网络请求。
 
 ## 对标依据与取舍
 
@@ -44,7 +44,7 @@ Cloud 的 `cloud/app.py` 直接使用 `windows/templates` 和 `windows/static`�
 | 连接与诊断 | 三个进程、KOOK Bot/语音、三平台和 Cloud Relay 的分层状态 | 展示故障节点、最近恢复、重试预算；仅本实例可执行受控重启和脱敏诊断导出。 |
 | 设置 | 主题、减少动画、关闭窗口行为、启动方式、更新信息 | 关闭窗口是退出还是托盘驻留必须显式选择；更新前提示播放中断。 |
 
-Web 管理员的用户/Scope 管理保留明确入口，可从“设置 → 用户管理”进入；普通用户只见授权页面。V3 窗口中的播放控制继续使用 Service 的登录、CSRF 与 Scope，不因嵌入 WebView2 而跳过鉴权。Guardian 的进程管理操作走独立受限桥接并核验当前用户与应用实例；Cloud Token、平台 Cookie、签名播放 URL 不进入页面状态、截图、原型和诊断文案。
+Windows Edge 客户端打开即用，不提供用户管理、登录和密码界面；本机 Service 限制回环地址与同源访问。Cloud 继续执行登录、CSRF、角色与 Scope。Guardian 的进程管理操作走独立受限桥接并核验当前用户与应用实例；Cloud Token、平台 Cookie、签名播放 URL 不进入页面状态、截图、原型和诊断文案。
 
 ### 全局播放器
 

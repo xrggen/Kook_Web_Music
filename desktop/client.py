@@ -5,10 +5,10 @@ from __future__ import annotations
 import ctypes
 import json
 import os
-import re
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -227,7 +227,7 @@ def service_environment(data_dir: Path, instance_id: str, port: int) -> dict[str
         "KOOK_MUSIC_INSTANCE_ID": instance_id,
         "KOOK_MUSIC_SKIP_DOTENV": "1",
         "KOOK_MUSIC_PORTABLE_GUARDIAN": "1",
-        "APP_VERSION": "v3.0.0-alpha1",
+        "APP_VERSION": "v3.0.0-alpha1.2",
         "EDGE_LOCAL_WEB_HOST": "127.0.0.1",
         "EDGE_LOCAL_PORT": str(port),
         "HOST": "127.0.0.1",
@@ -236,52 +236,8 @@ def service_environment(data_dir: Path, instance_id: str, port: int) -> dict[str
         "QQ_MUSIC_API_PORT": str(DEFAULT_QQ_API_PORT),
         "AUTH_COOKIE_SECURE": "false",
         "AUTH_TRUST_PROXY_HEADERS": "false",
-        "INITIAL_ADMIN_USERNAME": "gen",
     })
     return environment
-
-
-def valid_initial_password(value: str) -> bool:
-    return bool(re.fullmatch(r"(?=.{8,128}$)(?=.*[a-z])(?=.*[A-Z])(?=.*[^A-Za-z0-9]).+", value or ""))
-
-
-def prompt_initial_password() -> str:
-    try:
-        import tkinter as tk
-        from tkinter import simpledialog
-    except Exception as exc:
-        raise ClientUnavailable("无法显示首次管理员密码输入框。请重新解压完整绿色版。") from exc
-
-    root = tk.Tk()
-    root.withdraw()
-    root.title(APP_TITLE)
-    root.attributes("-topmost", True)
-    try:
-        while True:
-            first = simpledialog.askstring(
-                "创建本地管理员",
-                "请输入初始管理员密码（8–128 位，含大小写字母和特殊字符）。\n请记住此密码；首次登录后还需按提示修改。",
-                parent=root,
-                show="*",
-            )
-            if first is None:
-                raise ClientUnavailable("已取消首次管理员设置。")
-            second = simpledialog.askstring(
-                "确认管理员密码", "请再次输入相同密码。", parent=root, show="*"
-            )
-            if second is None:
-                raise ClientUnavailable("已取消首次管理员设置。")
-            if first != second:
-                ctypes.windll.user32.MessageBoxW(None, "两次输入的密码不一致，请重试。", APP_TITLE, 0x10)
-                continue
-            if not valid_initial_password(first):
-                ctypes.windll.user32.MessageBoxW(
-                    None, "密码需为 8–128 位，并同时包含小写字母、大写字母和特殊字符。", APP_TITLE, 0x10
-                )
-                continue
-            return first
-    finally:
-        root.destroy()
 
 
 def local_url(port: int) -> str:
@@ -317,34 +273,6 @@ def _port_in_use(port: int) -> bool:
             return True
     except OSError:
         return False
-
-
-def find_edge_browser() -> Path:
-    candidates = []
-    for variable in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
-        location = os.environ.get(variable, "").strip()
-        if location:
-            base = Path(location)
-            if variable == "LOCALAPPDATA":
-                candidates.append(base / "Microsoft" / "Edge" / "Application" / "msedge.exe")
-            else:
-                candidates.append(base / "Microsoft" / "Edge" / "Application" / "msedge.exe")
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate.resolve()
-    raise ClientUnavailable("未找到 Microsoft Edge。请安装或修复系统浏览器。")
-
-
-def profile_directory(data_dir: Path) -> Path:
-    return data_dir / "browser-profile"
-
-
-def browser_command(browser: Path, profile: Path, port: int) -> list[str]:
-    return [
-        str(browser), "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-        "--disable-background-mode", f"--user-data-dir={profile}", "--window-size=1280,820",
-        f"--app={local_url(port)}/dashboard",
-    ]
 
 
 def create_suspended_process(
@@ -415,9 +343,11 @@ def _mutex(name: str):
     return kernel, handle
 
 
-def _wait_for_service(service: ManagedProcess, port: int, instance_id: str) -> None:
+def _wait_for_service(service: ManagedProcess, port: int, instance_id: str, stopped=None) -> None:
     deadline = time.monotonic() + 90
     while time.monotonic() < deadline:
+        if stopped is not None and stopped.is_set():
+            raise ClientUnavailable('客户端正在关闭。')
         if service.poll() is not None:
             raise ClientUnavailable("Edge 服务启动失败。请检查绿色版是否完整，以及系统 Node/npm 音乐 API 是否就绪。")
         payload = _health_payload(port)
@@ -435,16 +365,16 @@ def run_portable() -> int:
     data_dir.mkdir(parents=True, exist_ok=True)
     instance_id = installation_id(data_dir)
     port = local_port()
-    browser = find_edge_browser()
-    profile = profile_directory(data_dir)
+    profile = data_dir / 'webview-profile'
     profile.mkdir(parents=True, exist_ok=True)
     mutex = None
     job = None
     service = None
-    browser_process = None
+    stopped = threading.Event()
+    service_lock = threading.Lock()
+    starter = None
     try:
         mutex = _mutex(f"Local\\KookMusicV3Portable-{instance_id}")
-        job = ProcessJob()
         payload = _health_payload(port)
         attached = bool(
             payload and payload.get("status") == "ok" and payload.get("role") == "edge"
@@ -454,13 +384,26 @@ def run_portable() -> int:
             raise ClientUnavailable(f"端口 {port} 被其他程序或另一套 KOOK Music 实例占用。")
         if not payload and _port_in_use(port):
             raise ClientUnavailable(f"端口 {port} 正被无法识别的程序占用，已停止启动。")
-        if attached:
-            require_edge_service(port, instance_id)
-        else:
+        def start_service():
+            nonlocal job, service
+            if not service_lock.acquire(blocking=False):
+                raise ClientUnavailable('播放服务正在启动。')
+            try:
+                if stopped.is_set():
+                    raise ClientUnavailable('客户端正在关闭。')
+                if job is not None:
+                    job.close()
+                if service is not None:
+                    service.wait(timeout=3)
+                    service.close()
+                job = ProcessJob()
+                launch_service()
+            finally:
+                service_lock.release()
+
+        def launch_service():
+            nonlocal service
             environment = service_environment(data_dir, instance_id, port)
-            if not (data_dir / "control.db").exists():
-                initial_password = prompt_initial_password()
-                environment["INITIAL_ADMIN_PASSWORD"] = initial_password
             service_command = [sys.executable, "--edge-service"]
             if not getattr(sys, "frozen", False):
                 service_command.insert(1, str(install_root() / "desktop" / "entrypoint.py"))
@@ -469,26 +412,32 @@ def run_portable() -> int:
                 environment=environment,
                 cwd=install_root(), hidden=True, job=job,
             )
-            environment.pop("INITIAL_ADMIN_PASSWORD", None)
-            initial_password = None
-            _wait_for_service(service, port, instance_id)
-        browser_process = create_suspended_process(
-            browser_command(browser, profile, port), environment=os.environ.copy(),
-            cwd=data_dir, hidden=False, job=job,
-        )
-        while browser_process.poll() is None:
-            if not attached and service and service.poll() is not None:
-                raise ClientUnavailable("Edge 服务已停止。")
-            time.sleep(0.5)
-        return int(browser_process.poll() or 0)
+            _wait_for_service(service, port, instance_id, stopped)
+
+        if attached:
+            require_edge_service(port, instance_id)
+        else:
+            def initial_start():
+                try:
+                    start_service()
+                except (ClientUnavailable, OSError, ValueError):
+                    # Keep the client available for configuration and recovery.
+                    pass
+            starter = threading.Thread(target=initial_start, name='edge-service-start', daemon=True)
+            starter.start()
+        from desktop.window_host import run_window
+        run_window(local_url(port), profile, None if attached else start_service)
+        return 0
     finally:
+        stopped.set()
+        if starter is not None:
+            starter.join(timeout=2)
         # Closing the job reclaims only this instance's suspended/assigned process tree.
-        if job is not None:
-            job.close()
-        if service is not None:
-            service.close()
-        if browser_process is not None:
-            browser_process.close()
+        with service_lock:
+            if job is not None:
+                job.close()
+            if service is not None:
+                service.close()
         if mutex is not None:
             mutex[0].CloseHandle(mutex[1])
 

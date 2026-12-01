@@ -1,5 +1,5 @@
 param(
-    [string]$OutputName = "KookMusicV3-portable-alpha1.1"
+    [string]$OutputName = "KookMusicV3-portable-alpha1.2"
 )
 
 $ErrorActionPreference = "Stop"
@@ -80,6 +80,10 @@ if ($selfCheck.ExitCode -ne 0) { throw "Frozen application self-check failed wit
 
 $requiredPackageFiles = @(
     "_internal\LICENSE",
+    "_internal\desktop\ui\index.html",
+    "_internal\desktop\ui\app.css",
+    "_internal\desktop\ui\app.js",
+    "_internal\desktop\ui\mobile-model.js",
     "_internal\windows\static\vendor\manifest.json",
     "_internal\windows\static\vendor\README.md",
     "_internal\windows\static\vendor\bootstrap-5.3.0\LICENSE",

@@ -2,6 +2,7 @@
     'use strict';
 
     const STORAGE_KEY = 'kook.ui.theme';
+    const DEFAULT_THEME = document.querySelector('meta[name="kook-default-theme"]')?.content === 'light' ? 'light' : 'dark';
     const media = window.matchMedia?.('(prefers-color-scheme: dark)') || null;
     const stylesheets = [
         ['kook-theme-stylesheet', '/static/css/theme.css?v=1.6'],
@@ -30,10 +31,10 @@
 
     function readMode() {
         try {
-            const value = localStorage.getItem(STORAGE_KEY) || 'dark';
-            return ['dark', 'light', 'system'].includes(value) ? value : 'dark';
+            const value = localStorage.getItem(STORAGE_KEY) || DEFAULT_THEME;
+            return ['dark', 'light', 'system'].includes(value) ? value : DEFAULT_THEME;
         } catch (error) {
-            return 'dark';
+            return DEFAULT_THEME;
         }
     }
 

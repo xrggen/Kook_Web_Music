@@ -1650,9 +1650,10 @@ def runtime_identity():
                     "bot_gateway_ready": health.bot_state == "online"})
 
 
-def create_app(start_bot=True):
+def create_app(start_bot=True, local_desktop=False):
     """创建完整的 Flask 应用；模块不再暴露未安装鉴权的全局 app。"""
     application = Flask(__name__)
+    application.config['WINDOWS_EDGE_LOCAL_OPEN'] = bool(local_desktop and sys.platform == 'win32')
     application.config['SECRET_KEY'] = SECRET_KEY
     application.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
     application.before_request(_update_heartbeat)

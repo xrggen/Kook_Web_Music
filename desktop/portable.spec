@@ -1,7 +1,7 @@
 # PyInstaller onedir build with an explicit, non-secret asset allow-list.
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_submodules, collect_data_files
 
 
 ROOT = Path(SPECPATH).resolve().parent
@@ -65,6 +65,8 @@ datas.extend(safe_assets(WINDOWS / "templates", "windows/templates"))
 datas.extend(safe_assets(WINDOWS / "static", "windows/static"))
 datas.extend(safe_assets(EDGE / "templates", "edge/templates"))
 datas.extend(safe_assets(EDGE / "static", "edge/static"))
+datas.extend(safe_assets(ROOT / "desktop" / "ui", "desktop/ui"))
+datas.extend(exact_asset(ROOT / "wechat-miniapp" / "utils" / "mobile-model.js", "desktop/ui"))
 datas.extend(exact_asset(ROOT / "LICENSE", "."))
 datas.extend(exact_asset(WINDOWS / "static" / "vendor" / "manifest.json", "windows/static/vendor"))
 datas.extend(exact_asset(WINDOWS / "static" / "vendor" / "README.md", "windows/static/vendor"))
@@ -76,7 +78,10 @@ hiddenimports.extend(module_names(WINDOWS / "kookvoice", "kookvoice."))
 hiddenimports.extend(module_names(EDGE, "edge."))
 hiddenimports.extend(collect_submodules("khl"))
 hiddenimports.extend(collect_submodules("aiohttp"))
-hiddenimports.extend(["tkinter", "tkinter.simpledialog", "desktop.system_tls"])
+hiddenimports.extend(["desktop.system_tls", "desktop.window_host", "webview.platforms.winforms", "webview.platforms.edgechromium", "clr", "clr_loader", "pythonnet", "_cffi_backend"])
+datas.extend(collect_data_files('webview'))
+datas.extend(collect_data_files('pythonnet'))
+datas.extend(collect_data_files('clr_loader'))
 hiddenimports = sorted(set(hiddenimports))
 
 a = Analysis(
@@ -88,7 +93,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=["pytest", "unittest.mock"],
+    excludes=["pytest", "unittest.mock", "tkinter", "webview.platforms.qt", "webview.platforms.gtk", "webview.platforms.cef", "webview.platforms.mshtml"],
     noarchive=False,
     optimize=1,
 )
