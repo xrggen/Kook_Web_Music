@@ -1,16 +1,48 @@
 # Windows 客户端 OTA 接入记录
 
-状态：客户端预埋完成；统一平台尚未交付，未接入 staging 或生产，下载与安装未实现。
+状态：客户端本地更新逻辑已实现；控制面和软件源未接入，生产网络、验签适配器和实际安装器均未启用。
 
 依据 ScreenShare 的 `docs/UNIFIED_OTA_INTEGRATION_STANDARD.md`，设计草案 rev 0.2（2026-11-30）。该标准明确声明通用 API、SDK、CLI 和授权链尚未实现。本项目不使用 ScreenShare 的旧 `/api/v3/client-update/*`、部署密钥或发布仓库，也不向文档示例地址发送请求。
 
-## 已实现的入口
+## 本轮可用的本地逻辑
 
-- “应用设置 → 应用更新”展示真实客户端版本和未接入状态，提供检查意图；播放服务离线时入口仍可用。
-- `desktop/update_controller.py` 在桌面主进程隔离更新意图，`desktop/window_host.py` 的受限 `updates` IPC 检查本地窗口来源。renderer 只能发送固定动作，不能传 URL、项目、通道、文件路径或执行参数。
-- 固定动作预留 status、check、download、cancel、install。目前只有 status 成功；check 返回本地 `OTA_NOT_CONFIGURED`，下载/安装返回本地 `OTA_NOT_READY`。这两个是客户端预埋错误码，不冒充中央 HTTP 协议错误。
-- 没有网络传输、下载、文件替换、进程退出或安装执行；不读取 Bot Token、Cloud 配对、平台 Cookie、ScreenShare 凭据或环境中的 OTA 开关。不把失败和未接入显示为“最新版”。
-- `desktop/build_info.py` 保存当前公开版本及与 Git 远端仓库名一致的 `Kook_Web_Music` 项目标识。当前构建没有受登记的 releaseId、目标或 updater 能力，不宣称有完整的协议 build identity。
+“应用设置 → 应用更新”位于设置页最底部，在云端连接配置之后。播放服务离线或配置读取失败时仍可使用。测试版订阅需要用户明确选择，偏好按本机持久化，不能授予通道权限或启用来源。当前实际客户端仍明确显示“更新服务尚未接入”。
+
+| 模块 | 已实现行为 |
+| --- | --- |
+| `desktop/update_controller.py` | 固定 status/check/subscription/download/cancel/install 意图与参数校验；只接受主进程产生的候选 handle，不接受 URL、项目、文件路径或命令 |
+| `desktop/update_core.py` | 检查、候选、下载、校验、安装前复核、安装事务、等待新版本确认及恢复状态；同实例单操作与下载取消；不包含 HTTP 或进程启动代码 |
+| `desktop/update_state.py` | 64 KiB 上限、重复字段/异常类型拒绝、原子 JSON 保存、OS 字节锁、目录和文件链接拒绝；更新状态与产品锁不包含业务凭据 |
+| `desktop/build_info.py` | 实际公开版本和与仓库名一致的项目 ID；没有虚构已登记的目标/releaseId/updater 能力 |
+
+本地核心接收受信主进程注入的 `VerifyingProvider` 和 `Installer`，当前应用不提供这两个适配器。接口是本项目的 Python 内部端口，不是中央平台已经冻结或上线的 SDK。只有未来验签适配器完整验证中央协议后，才能构造 `VerifiedDecision`；这个类型本身不代替加密验签。
+
+核心会再次核对：请求 nonce/上下文/有效期、完整产品与目标身份、版本严格前进、来源最低版本、订阅、GA 双向晋级、目录修订和安全下限。不能把 alpha 静默映射成 beta，也不能同版本换包或自动降级。产品缓存命名空间由项目/组件/维护线/目标/产品/安装范围派生，不能共享候选或安全高水位。
+
+下载使用主进程固定候选、不可执行 partial、大小上限、可取消分块写入、单调时钟总期限和完整 SHA-256。取消保留不可安装 partial；再次下载从头开始，尚未实现 HTTP Range 续传。Ready 不是永久安装许可：安装前重新检查同一候选、复核文件大小和摘要、要求用户确认并取得产品锁，然后记录 prepared/installing/awaiting-restart。只有新版编译身份与健康检查匹配才写 confirmed；安装器调用返回不能直接显示成功。
+
+~~~mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Checking
+    Checking --> Available: 已验签适配器返回并通过本地复核
+    Available --> Downloading
+    Downloading --> Available: 用户取消
+    Downloading --> Ready: 大小及 SHA-256 一致
+    Ready --> Rechecking: 用户确认安装
+    Rechecking --> Installing: 固定候选复核与产品锁
+    Installing --> AwaitingRestart
+    AwaitingRestart --> Confirmed: 新版身份及健康确认
+    AwaitingRestart --> RecoveryRequired: 身份不符或健康失败
+~~~
+
+当前 UI 的未接入状态独立于上述离线核心，不伪造候选或“已是最新版”。网络、来源授权、Ed25519/root 轮换、中央认证、下载 grant、实际解压/安装/退出/重启适配器均未连接；没有使用 ScreenShare 旧密钥、Bot Token、Cloud 配对或平台 Cookie，也没有新增远程地址设置。无外部适配器时只会保存非敏感订阅，不下载、不启动程序、不上报遥测。
+
+## 离线验证边界
+
+使用内存 provider 和惰性 installer fixture 驱动真实核心、非敏感临时文件、OS 锁及持久状态。覆盖包损坏/超长、取消、迟到或错误 nonce、跨项目/组件/目标、过期、回退、GA、并发、安装前撤销、候选变化、文件二次篡改，以及启动确认与失败恢复。fixture 只写入 `abcd` 等惰性字节，绝不执行更新包；这是本地功能验收，不代表真实软件升级或平台接入通过。
+
+安装器端口的后续实现还必须在执行期间控制文件句柄/ACL、消除验包到执行的替换竞态，固定本产品退出与参数，处理 UAC/磁盘/占用并确认用户数据兼容；未通过真实安装验收前不得向生产声明 profile 可用。传输端口还须实现每次 HTTP 截止、取消响应和固定候选 grant；核心对分块间总期限的校验不能中断一个不合作的外部阻塞实现。
 
 ## 待交付的接入资料
 
@@ -19,11 +51,11 @@
 | 项目规范名 | 本仓库为 `Kook_Web_Music`；平台管理员仍须核验 owner、稳定仓库 ID 和控制权后登记 |
 | component / line / target | 尚未登记；Windows Edge 是独立安装单元，不与 Cloud 或小程序共用候选 |
 | installer / product / scope | 当前为 Windows x64 绿色 ZIP；未实现 NSIS 或经过审查的绿色版更新 profile，不能把 ZIP 冒充 `windows-nsis-v1` |
-| versionScheme / policy | 尚未冻结；当前 `3.0.0-alpha1.8` 不符合草案仅接受正式版和 `beta.N` 的首期语法，不自动改名或伪装 GA |
+| versionScheme / policy | 尚未冻结；当前 `3.0.0-alpha1.9` 不符合草案仅接受正式版和 `beta.N` 的首期语法，不自动改名或伪装 GA |
 | descriptor / origin / CDN | 尚未交付，不猜用现有 Cloud 或 ScreenShare 域名 |
 | root / SDK / Schema / vectors | 平台 P0 尚未交付；不生成临时根，不从远程 capabilities 首次信任公钥 |
 | 公开或私有 / 授权 | 尚未登记；公开检查应匿名，私有需中央用户授权，不复用 Bot 或 Cloud 密钥 |
-| releaseId / sourceCommit / catalog | 尚无 OTA prepare、freeze、批准记录；本轮 Git 推送不等于 OTA 发行 |
+| releaseId / sourceCommit / catalog | 尚无 OTA prepare、freeze、批准记录；Git 源码推送不等于 OTA 发行 |
 | 真实安装与恢复证据 | 尚未执行；下载、自动安装、回滚和 GA 均不可宣称可用 |
 
 ## 正式接入时的实现顺序

@@ -75,8 +75,9 @@ class DesktopBridge(WindowControls):
         super().__init__()
         from desktop.bridge import DesktopService
         from desktop.update_controller import UpdateController
+        from desktop.update_state import UpdateStore
         self._service = DesktopService(base_url)
-        self._updates = UpdateController()
+        self._updates = UpdateController(store=UpdateStore(Path(profile).parent.resolve() / 'updates', 'local-preferences'))
         self._preferences = Path(profile).parent / 'ui-preferences.json'
         self._restart = restart
         self._restart_lock = threading.Lock()

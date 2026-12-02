@@ -36,7 +36,8 @@ class UpdateReservationTests(unittest.TestCase):
                     result = updater.invoke(action, payload)
                     self.assertEqual('OTA_INVALID_REQUEST', result['code'])
         for action in ('download', 'cancel', 'install'):
-            self.assertEqual('OTA_NOT_READY', updater.invoke(action)['code'])
+            payload = {'handle': 'not-a-candidate'} if action == 'download' else {'handle': 'not-a-candidate', 'confirmed': True} if action == 'install' else None
+            self.assertEqual('OTA_NOT_READY', updater.invoke(action, payload)['code'])
 
     def test_unknown_actions_and_mutated_snapshots_cannot_enable_installer(self):
         updater = UpdateController()

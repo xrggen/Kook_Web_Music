@@ -27,15 +27,17 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
   }
   const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
   const settingsNav = new Element(); settingsNav.dataset.page = 'settings';
-  const updateCalls = [];
+  const updateCalls = []; let betaOptIn = false;
   const bridge = {
     preferences: async () => ({theme: 'light'}),
-    updates: async action => {
+    updates: async (action, payload) => {
       updateCalls.push(action);
       if (updateFailure) throw new Error('synthetic internal transport details');
+      if (action === 'subscription') betaOptIn = payload.opt_in;
       return {ok: action === 'status', code: 'OTA_NOT_CONFIGURED', data: {
         state: 'unconfigured', current_version: '9.8.7-beta.1',
         can_check: false, can_download: false, can_install: false,
+        prerelease_opt_in: betaOptIn,
       }};
     },
     request: async (action, payload) => {
@@ -79,6 +81,8 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
     async settings() { await settingsNav.fire('click'); await new Promise(setImmediate); },
     text: () => descendants(element('page-content')).map(node => node.textContent).join(' '),
     findButton: text => descendants(element('page-content')).find(node => node.textContent === text),
+    sectionTitles: () => element('page-content').children.map(section => section.children[0]?.children[0]?.textContent),
+    findAttribute: (name, value) => descendants(element('page-content')).find(node => node.attrs?.[name] === value),
     advance(ms) { time += ms; const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(time)); },
     poll: () => intervals[0](), seeks: () => seeks,
     progress: () => Number(element('seek-control').style['--progress']) * 180};
@@ -137,4 +141,22 @@ test('updater failure never advertises latest or leaks raw exception details', a
   assert.match(ui.text(), /更新功能暂不可用/);
   assert.equal(ui.findButton('检查更新').disabled, true);
   assert.doesNotMatch(ui.text(), /已是最新版|synthetic internal/);
+});
+
+test('OTA is the last settings section even when Service is offline', async () => {
+  const ui = await renderer({serviceOffline: true});
+  await ui.settings();
+  assert.deepEqual(ui.sectionTitles(), ['外观', '机器人与播放', '云端连接', '应用更新']);
+});
+
+test('beta preference uses the restricted intent and survives another check', async () => {
+  const ui = await renderer();
+  await ui.settings();
+  const beta = ui.findAttribute('aria-label', '接收测试版更新');
+  beta.checked = true; await beta.fire('change');
+  await ui.findButton('检查更新').fire('click');
+  assert.equal(beta.checked, true);
+  assert.deepEqual(ui.updateCalls, ['status', 'subscription', 'check']);
+  assert.equal(ui.findButton('下载更新').hidden, true);
+  assert.equal(ui.findButton('安装并重启').hidden, true);
 });
