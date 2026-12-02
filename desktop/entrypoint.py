@@ -36,7 +36,7 @@ def _self_check() -> int:
         resource_root / 'desktop' / 'ui' / 'playback-clock.js',
         resource_root / 'desktop' / 'ui' / 'mobile-model.js',
     )
-    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options")
+    modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options", "desktop.update_controller")
     missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]
     manifest = resource_root / 'windows' / 'ffmpeg' / 'ffmpeg-runtime.json'
     if not manifest.is_file():

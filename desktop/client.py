@@ -16,6 +16,8 @@ import uuid
 from ctypes import wintypes
 from pathlib import Path
 
+from desktop.build_info import APP_VERSION
+
 
 APP_FAMILY = "kookmusic-v3"
 APP_TITLE = "gen Music V3"
@@ -227,7 +229,7 @@ def service_environment(data_dir: Path, instance_id: str, port: int) -> dict[str
         "KOOK_MUSIC_INSTANCE_ID": instance_id,
         "KOOK_MUSIC_SKIP_DOTENV": "1",
         "KOOK_MUSIC_PORTABLE_GUARDIAN": "1",
-        "APP_VERSION": "v3.0.0-alpha1.7",
+        "APP_VERSION": 'v' + APP_VERSION,
         "EDGE_LOCAL_WEB_HOST": "127.0.0.1",
         "EDGE_LOCAL_PORT": str(port),
         "HOST": "127.0.0.1",

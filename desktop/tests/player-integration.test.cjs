@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const PlaybackClock = require('../ui/playback-clock.js');
 const model = require('../../wechat-miniapp/utils/mobile-model.js');
 
-async function renderer() {
+async function renderer({serviceOffline = false, updateFailure = false} = {}) {
   let time = 0, sequence = 0, anchor = 10, anchorTime = 0, running = true, seeks = 0;
   const elements = new Map(), frames = new Map(), intervals = [], windowEvents = {};
   const position = () => anchor + (running ? (time - anchorTime) / 1000 : 0);
@@ -26,9 +26,20 @@ async function renderer() {
     async fire(name) { await Promise.all((this.events[name] || []).map(fn => fn({target: this, preventDefault() {}}))); }
   }
   const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
+  const settingsNav = new Element(); settingsNav.dataset.page = 'settings';
+  const updateCalls = [];
   const bridge = {
     preferences: async () => ({theme: 'light'}),
+    updates: async action => {
+      updateCalls.push(action);
+      if (updateFailure) throw new Error('synthetic internal transport details');
+      return {ok: action === 'status', code: 'OTA_NOT_CONFIGURED', data: {
+        state: 'unconfigured', current_version: '9.8.7-beta.1',
+        can_check: false, can_download: false, can_install: false,
+      }};
+    },
     request: async (action, payload) => {
+      if (serviceOffline) return {ok: false, code: 'SERVICE_UNAVAILABLE', error: 'QA service offline'};
       let data = {};
       if (action === 'runtime.identity') data = {verified: true, bot_id: 'qa-bot'};
       if (action === 'guild.list') data = {guilds: [{id: 'qa-guild', name: 'QA'}]};
@@ -49,7 +60,9 @@ async function renderer() {
   };
   const sandbox = {window, document: {
     hidden: false, documentElement: new Element(), body: new Element(),
-    getElementById: element, querySelectorAll: () => [], querySelector: () => new Element(),
+    getElementById: element,
+    querySelectorAll: query => ['[data-page]', 'nav [data-page]'].includes(query) ? [settingsNav] : [],
+    querySelector: () => new Element(),
     createElement: () => new Element(), createTextNode: text => text, addEventListener() {},
   }, performance: {now: () => time},
   requestAnimationFrame: callback => { frames.set(++sequence, callback); return sequence; },
@@ -61,7 +74,11 @@ async function renderer() {
   await windowEvents.pywebviewready();
   element('channel').value = 'qa-channel';
   await element('channel').fire('change');
-  return {element, frames,
+  function descendants(node) { return typeof node === 'string' ? [] : [node, ...(node.children || []).flatMap(descendants)]; }
+  return {element, frames, updateCalls,
+    async settings() { await settingsNav.fire('click'); await new Promise(setImmediate); },
+    text: () => descendants(element('page-content')).map(node => node.textContent).join(' '),
+    findButton: text => descendants(element('page-content')).find(node => node.textContent === text),
     advance(ms) { time += ms; const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn(time)); },
     poll: () => intervals[0](), seeks: () => seeks,
     progress: () => Number(element('seek-control').style['--progress']) * 180};
@@ -100,4 +117,24 @@ test('pause stops both playhead movement and frame scheduling; resume restarts',
   assert.equal(ui.frames.size, 0);
   await ui.element('play-pause').fire('click');
   ui.advance(1000); assert.ok(ui.progress() > paused);
+});
+
+test('updates remain truthful and usable when the playback service is offline', async () => {
+  const ui = await renderer({serviceOffline: true});
+  await ui.settings();
+  assert.match(ui.text(), /应用更新/);
+  assert.match(ui.text(), /v9\.8\.7-beta\.1/);
+  assert.match(ui.text(), /更新服务尚未接入/);
+  await ui.findButton('检查更新').fire('click');
+  assert.deepEqual(ui.updateCalls, ['status', 'check']);
+  assert.match(ui.text(), /更新服务尚未接入/);
+  assert.doesNotMatch(ui.text(), /已是最新版|更新成功|立即安装/);
+});
+
+test('updater failure never advertises latest or leaks raw exception details', async () => {
+  const ui = await renderer({updateFailure: true});
+  await ui.settings();
+  assert.match(ui.text(), /更新功能暂不可用/);
+  assert.equal(ui.findButton('检查更新').disabled, true);
+  assert.doesNotMatch(ui.text(), /已是最新版|synthetic internal/);
 });

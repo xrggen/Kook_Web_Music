@@ -74,13 +74,20 @@ class DesktopBridge(WindowControls):
     def __init__(self, base_url, profile, restart=None):
         super().__init__()
         from desktop.bridge import DesktopService
+        from desktop.update_controller import UpdateController
         self._service = DesktopService(base_url)
+        self._updates = UpdateController()
         self._preferences = Path(profile).parent / 'ui-preferences.json'
         self._restart = restart
         self._restart_lock = threading.Lock()
 
     def request(self, action, payload=None):
         return self._service.invoke(action, payload) if self._allowed() else {'ok': False, 'error': '窗口来源无效'}
+
+    def updates(self, action, payload=None):
+        if not self._allowed():
+            return {'ok': False, 'code': 'OTA_INVALID_ORIGIN', 'error': '窗口来源无效'}
+        return self._updates.invoke(action, payload)
 
     def preferences(self, value=None):
         from desktop.bridge import preferences_get, preferences_save
@@ -134,7 +141,7 @@ def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
     window = webview.create_window(
         title, html=renderer_html(), js_api=controls, width=1280, height=820,
         min_size=(1040, 640), frameless=True, resizable=True, easy_drag=False,
-        shadow=False, background_color="#f4f6fa",
+        shadow=False, background_color="#f5f6fa",
     )
     controls._window = window
     window.events.before_show += configure_native_frame
