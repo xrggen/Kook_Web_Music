@@ -24,6 +24,10 @@ const PLATFORM_NAMES = {
 document.addEventListener('DOMContentLoaded', async () => {
     await window.KookBotContext?.ready;
     restorePreferences();
+    if (window.KookChannelPicker) new window.KookChannelPicker(document.getElementById('voice-channel-select'), {
+        getContext: () => ({guild: String(currentGuildId || ''), bot: window.KookBotContext?.botId || ''}),
+        fetchMembers: (channel, context, signal) => requestJSON(`/api/channels/members?guild_id=${encodeURIComponent(context.guild)}&channel_id=${encodeURIComponent(channel)}`, {signal, cache: 'no-store'})
+    });
     bindEvents();
     syncPlatformUI();
     updateTargetUI();

@@ -10,10 +10,11 @@ from aiohttp import WSMsgType
 
 
 class GatewayMonitor:
-    def __init__(self, receiver, health, logger):
+    def __init__(self, receiver, health, logger, voice_change=None):
         self.receiver = receiver
         self.health = health
         self.logger = logger
+        self.voice_change = voice_change
         self.ws = None
         self.hello = None
         self.pong = None
@@ -89,6 +90,7 @@ class GatewayMonitor:
                 await self.reconnect("HELLO_REJECTED")
                 return
             self.hello.set()
+            if self.voice_change: self.voice_change()
             self._set_state("connected")
             self._retry_delay = 1.0
             self.health.mark_gateway_activity()
@@ -106,6 +108,11 @@ class GatewayMonitor:
                 await self.reconnect("INVALID_EVENT")
                 return
             self.receiver._NEWEST_SN = sequence
+            extra = event.get('extra')
+            if self.voice_change and isinstance(extra, dict) and extra.get('type') in {'joined_channel', 'exited_channel'}:
+                body = extra.get('body')
+                channel = body.get('channel_id') if isinstance(body, dict) else None
+                if isinstance(channel, str): self.voice_change(channel)
             await self.receiver.pkg_queue.put(event)
             with self._lock:
                 self._events += 1
@@ -160,13 +167,14 @@ class GatewayMonitor:
             self._retry_delay = min(30.0, self._retry_delay * 2)
 
 
-def install_gateway_monitor(receiver, health, logger):
+def install_gateway_monitor(receiver, health, logger, voice_change=None):
     existing = getattr(receiver, "_kook_music_monitor", None)
     if existing is not None:
+        if voice_change is not None: existing.voice_change = voice_change
         return existing
     if getattr(receiver, "type", None) != "websocket":
         return None
-    monitor = GatewayMonitor(receiver, health, logger)
+    monitor = GatewayMonitor(receiver, health, logger, voice_change)
     original_get_gateway = receiver._get_gateway
 
     async def get_gateway(session):

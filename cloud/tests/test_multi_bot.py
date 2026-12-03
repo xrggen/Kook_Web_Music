@@ -174,6 +174,17 @@ class CloudAuthorizationTests(RegistryFixture):
         self.assertEqual(409,self.client.get("/api/search?keyword=test").status_code)
         self.assertEqual([],self.hub.calls)
 
+    def test_channel_members_require_full_authorized_context_before_dispatch(self):
+        self.assertEqual(400,self.client.get('/api/bots/bot-a/channels/members?guild_id=guild').status_code)
+        self.assertEqual(403,self.client.get('/api/bots/bot-b/channels/members?guild_id=guild&channel_id=channel').status_code)
+        self.assertEqual(403,self.client.get('/api/bots/bot-a/channels/members?guild_id=guild&channel_id=foreign').status_code)
+        self.assertEqual([],self.hub.calls)
+        result=self.client.get('/api/bots/bot-a/channels/members?guild_id=guild&channel_id=channel')
+        self.assertEqual(200,result.status_code)
+        self.assertEqual(('agent-a','channel.members'),self.hub.calls[-1][:2])
+        bots.set_member('bot-a',{'user_id':2,'role':'viewer','scopes':[{'guild_id':'guild','channel_id':'other'}]})
+        self.assertEqual(403,self.client.get('/api/bots/bot-a/channels/members?guild_id=guild&channel_id=channel').status_code)
+
     def test_playlist_requires_complete_target_then_reads_the_selected_bot(self):
         missing=self.client.get('/api/bots/bot-a/playlist/current?channel_id=channel')
         self.assertEqual(400,missing.status_code)

@@ -35,6 +35,8 @@ def _self_check() -> int:
         resource_root / 'desktop' / 'ui' / 'app.js',
         resource_root / 'desktop' / 'ui' / 'playback-clock.js',
         resource_root / 'desktop' / 'ui' / 'mobile-model.js',
+        resource_root / 'windows' / 'static' / 'js' / 'channel-picker.js',
+        resource_root / 'windows' / 'static' / 'css' / 'channel-picker.css',
     )
     modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options", "desktop.update_controller", "desktop.update_core", "desktop.update_state")
     missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]

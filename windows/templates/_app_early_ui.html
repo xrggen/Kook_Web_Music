@@ -9,6 +9,6 @@
 {% if deployment_role|default('') == 'cloud' and current_user %}
 <meta name="kook-cloud-user" content="{{ current_user.id }}">
 <link href="{{ url_for('static', filename='css/bot-context.css', v='2.0') }}" rel="stylesheet">
-<script src="{{ url_for('static', filename='js/bot-context.js', v='2.0') }}"></script>
+<script src="{{ url_for('static', filename='js/bot-context.js', v='2.1') }}"></script>
 {% endif %}
 <script src="{{ url_for('static', filename='js/app-ui.js', v='2.3') }}"></script>

@@ -146,6 +146,22 @@ def _queue_has_capacity(channel_id, requested):
 
 
 def register_routes(app, bot):
+    try:
+        from .channel_members import configure, MembersError
+    except ImportError:
+        from channel_members import configure, MembersError
+    member_directory = configure(BOT_TOKEN)
+
+    @app.get('/api/channels/members')
+    def channel_members():
+        try:
+            result = member_directory.get(request.args.get('guild_id'), request.args.get('channel_id'))
+            response = jsonify(result)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        except MembersError as error:
+            return jsonify(success=False, code=error.code, error=error.message), error.status
+
     """注册所有路由"""
     
     @app.route('/')

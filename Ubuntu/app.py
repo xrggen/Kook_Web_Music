@@ -145,7 +145,11 @@ def _install_gateway_activity_probe():
     if receiver is None or not hasattr(receiver, "_connect_gateway_and_handle_msg"):
         logger.warning("[机器人] 当前 khl.py 版本不支持网关活动探针")
         return False
-    _gateway_monitor = install_gateway_monitor(receiver, runtime_health, logger)
+    try:
+        from .channel_members import invalidate
+    except ImportError:
+        from channel_members import invalidate
+    _gateway_monitor = install_gateway_monitor(receiver, runtime_health, logger, voice_change=invalidate)
     return _gateway_monitor is not None
 
 

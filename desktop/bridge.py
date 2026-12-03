@@ -21,7 +21,7 @@ EXTRA = {
 }
 PUBLIC_ACTIONS = frozenset({
     'runtime.identity', 'runtime.stats',
-    'guild.list', 'channel.list', 'channel.active', 'music.search',
+    'guild.list', 'channel.list', 'channel.active', 'channel.members', 'music.search',
     'playback.join', 'playback.leave', 'playback.pause', 'playback.resume', 'playback.skip',
     'playback.stop', 'playback.seek', 'playlist.current', 'playlist.add', 'playlist.import',
     'playlist.repeat', 'playlist.single_repeat', 'playlist.clear', 'playlist.remove', 'playlist.promote',
@@ -66,6 +66,10 @@ class DesktopService:
                     if not isinstance(data, dict):
                         raise ValueError('invalid response')
                     if not response.ok or data.get('success') is False:
+                        if action == 'channel.members':
+                            message = {403: '无权读取该频道成员', 404: '频道不存在或不可访问',
+                                       429: '读取过于频繁，请稍后重试', 503: '机器人离线或尚未配置'}.get(response.status_code, '暂时无法读取频道成员')
+                            return {'ok': False, 'error': message, 'code': 'MEMBERS_UNAVAILABLE', 'status': response.status_code}
                         return {'ok': False, 'error': '操作未完成，请检查服务或配置后重试',
                                 'code': 'SERVICE_ERROR', 'status': response.status_code}
                     if not internal and action == 'netease.account.status':

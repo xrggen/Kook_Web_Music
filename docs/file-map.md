@@ -14,6 +14,7 @@
 | Edge 启动、重连、设置 | [edge/run.py](../edge/run.py) · [edge/agent.py](../edge/agent.py) | `local_control.py` 调用本地 Web API，`management.py` 提供管理入口，`templates/` 提供 Edge 设置页 |
 | V3 Windows 独立客户端与本地配置 | [desktop/client.py](../desktop/client.py) · [edge/local_settings.py](../edge/local_settings.py) | [测试说明](portable-testing.md)、`desktop/window_host.py`、`desktop/native_frame.py`、`desktop/ffmpeg-runtime.json`、`desktop/bridge.py`、`desktop/ui/`、`edge/local_access.py`、`desktop/portable.spec`、`scripts/build-portable.ps1`、`edge/identity.py`、`edge/templates/settings.html`、`edge/static/edge-settings.js` |
 | 客户端 OTA 本地逻辑 | [desktop/update_controller.py](../desktop/update_controller.py) · [接入记录](client-ota.md) | `desktop/update_core.py`、`desktop/update_state.py` 负责状态、包校验、事务及产品隔离；`desktop/build_info.py` 为公开构建身份；`window_host.py` 限定窗口来源，`ui/app.js` 提供设置页入口；统一平台未接入，下载与安装未启用 |
+| 频道成员悬浮预览 | [windows/channel_members.py](../windows/channel_members.py) | `static/js/channel-picker.js`、`static/css/channel-picker.css` 两端共用；`channel.members` Relay 动作、频道权限与短缓存 |
 | Cloud / Edge 协议 | [shared/relay_protocol.py](../shared/relay_protocol.py) | 消息封装、业务动作白名单、超时与校验 |
 | Cloud 证书自动加载 | [cloud/deployment/](../cloud/deployment/) | 公开证书文件监视、Caddy 信号加载、11 个端口的证书与 TLS 校验；[部署说明](cloud-edge-deployment.md#证书更新与自动加载) |
 | 微信小程序 | [wechat-miniapp/](../wechat-miniapp/) | `tool.json` 描述宿主入口，`pages/console/` 为原生页面，`services/` 处理请求与管理，`utils/` 处理映射与布局 |

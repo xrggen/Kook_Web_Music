@@ -25,6 +25,7 @@ ACTIONS: dict[str, ActionSpec] = {
     "guild.list": ActionSpec("GET", "/api/guilds", 15.0, "guilds"),
     "channel.list": ActionSpec("GET", "/api/channels", 15.0, "channels"),
     "channel.active": ActionSpec("GET", "/api/channels/active", 8.0, "active"),
+    "channel.members": ActionSpec("GET", "/api/channels/members", 15.0),
     "playback.join": ActionSpec("POST", "/api/join", 12.0),
     "playback.leave": ActionSpec("POST", "/api/leave", 12.0),
     "music.search": ActionSpec("GET", "/api/search", 25.0),

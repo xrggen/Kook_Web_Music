@@ -139,6 +139,7 @@ USER_API_EXACT = {
     "/api/guilds",
     "/api/channels",
     "/api/channels/active",
+    "/api/channels/members",
     "/api/search",
     "/api/join",
     "/api/leave",

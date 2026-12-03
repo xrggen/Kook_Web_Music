@@ -1,0 +1,107 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+
+function page(loader) {
+    const timers=new Map(),listeners={},calls=[];let now=0,sequence=0,changes=0;
+    class Element {
+        constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.attrs={};this.dataset={};this.style={};this.hidden=false;this.className='';this.value='';this.disabled=false;this.scrollTop=0;this._text='';this.classList={add:name=>{this.className+=' '+name;},toggle:(name,on)=>{const words=new Set(this.className.split(' '));on?words.add(name):words.delete(name);this.className=[...words].join(' ');}};}
+        set textContent(value){this._text=String(value);this.children=[];}
+        get textContent(){return this._text+this.children.map(child=>child.textContent).join(' ');}
+        set innerHTML(_){throw new Error('Must not render member markup');}
+        append(...items){for(const item of items){item.parentElement=this;this.children.push(item);}}
+        replaceChildren(...items){this._text='';this.children=[];this.append(...items);}
+        after(item){item.geometry=this.geometry;this.sibling=item;}
+        setAttribute(name,value){this.attrs[name]=String(value);}
+        getAttribute(name){return this.attrs[name]??null;}
+        removeAttribute(name){delete this.attrs[name];}
+        addEventListener(name,fn){(this.events[name]||=[]).push(fn);}
+        dispatchEvent(event){event.target=this;for(const fn of this.events[event.type]||[])fn(event);}
+        fire(type,extra={}){this.dispatchEvent({type,preventDefault(){},stopPropagation(){},pointerType:'mouse',...extra});}
+        focus(){document.activeElement=this;this.fire('focus');}
+        scrollIntoView(){}
+        contains(target){return target===this||this.children.some(child=>child.contains(target));}
+        querySelector(selector){return this.children.find(child=>child.className.split(' ').includes(selector.slice(1)))||this.children.map(child=>child.querySelector(selector)).find(Boolean)||null;}
+        remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(item=>item!==this);}
+        get options(){return this.children;}
+        get offsetWidth(){return parseFloat(this.style.width)||260;}
+        get offsetHeight(){return Math.min(360,Math.max(70,this.children.length*42+12));}
+        getBoundingClientRect(){if(this.geometry)return this.geometry;const left=parseFloat(this.style.left)||80,top=parseFloat(this.style.top)||130;return {left,right:left+this.offsetWidth,top,bottom:top+this.offsetHeight,width:this.offsetWidth,height:this.offsetHeight};}
+    }
+    const document={body:new Element('body'),hidden:false,createElement:tag=>new Element(tag),querySelectorAll:()=>[],addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
+    const select=new Element('select');select.id='channel';select.geometry={left:80,right:330,top:80,bottom:122,width:250,height:42};
+    for(const [value,name] of [['','请选择语音频道'],['a','Channel A'],['b','Channel B']]){const option=new Element('option');option.value=value;option.textContent=name;select.append(option);}
+    select.value='a';select.addEventListener('change',()=>changes++);
+    const window={innerWidth:900,innerHeight:700,addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
+    const sandbox={window,document,AbortController,Event:class {constructor(type){this.type=type;}},MutationObserver:class {constructor(fn){this.fn=fn;}observe(){}},
+        setTimeout:(fn,delay)=>{const id=++sequence;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id)};
+    vm.runInNewContext(fs.readFileSync(require.resolve('../windows/static/js/channel-picker.js'),'utf8'),sandbox);
+    let context={guild:'g',bot:'robot',generation:'one'};
+    const picker=new window.KookChannelPicker(select,{getContext:()=>context,fetchMembers:async(id,ctx,signal)=>{calls.push({id,ctx,signal});return loader?loader(id,ctx):{success:true,guild_id:ctx.guild,channel_id:id,members:[{id:'u',name:'User '+id,bot:false}]};}});
+    return {picker,select,calls,document,window,timers,changes:()=>changes,setContext:value=>{context=value;},
+        async tick(ms){now+=ms;const ready=[...timers].filter(([,timer])=>timer.at<=now);for(const [id,timer]of ready){timers.delete(id);timer.fn();}for(let i=0;i<8;i++)await Promise.resolve();},
+        async settle(){for(let i=0;i<8;i++)await Promise.resolve();}};
+}
+
+test('hover is delayed, read-only, and click alone selects the playback target',async()=>{
+    const p=page();p.picker.open();p.picker.rows[1].row.fire('pointerenter');
+    await p.tick(249);assert.equal(p.calls.length,0);
+    await p.tick(1);assert.equal(p.calls.length,1);assert.match(p.picker.preview.textContent,/User b/);
+    assert.equal(p.select.value,'a');assert.equal(p.changes(),0);
+    p.picker.rows[1].row.fire('click');assert.equal(p.select.value,'b');assert.equal(p.changes(),1);assert.equal(p.picker.preview.hidden,true);
+});
+
+test('leaving before dwell cancels reads; moving into preview keeps it open',async()=>{
+    const p=page();p.picker.open();p.picker.rows[0].row.fire('pointerenter');p.picker.rows[0].row.fire('pointerleave');
+    await p.tick(300);assert.equal(p.calls.length,0);
+    p.picker.rows[0].row.fire('pointerenter');await p.tick(250);
+    p.picker.rows[0].row.fire('pointerleave');p.picker.preview.fire('pointerenter');await p.tick(140);
+    assert.equal(p.picker.preview.hidden,false);
+    p.picker.preview.fire('pointerleave');await p.tick(130);assert.equal(p.picker.preview.hidden,true);
+});
+
+test('slow previous-channel results cannot overwrite current preview or reopen a closed menu',async()=>{
+    const pending={};const p=page(id=>new Promise(resolve=>{pending[id]=resolve;}));
+    p.picker.open();p.picker.activate(0);await p.tick(250);p.picker.activate(1);await p.tick(250);
+    pending.b({success:true,guild_id:'g',channel_id:'b',members:[{name:'Latest B'}]});await p.settle();
+    pending.a({success:true,guild_id:'g',channel_id:'a',members:[{name:'Stale A'}]});await p.settle();
+    assert.match(p.picker.preview.textContent,/Latest B/);assert.doesNotMatch(p.picker.preview.textContent,/Stale A/);
+    p.picker.activate(0);await p.tick(250);p.picker.close();pending.a({success:true,guild_id:'g',channel_id:'a',members:[]});await p.settle();
+    assert.equal(p.picker.preview.hidden,true);
+});
+
+test('context change invalidates a pending response and cannot select an old channel',async()=>{
+    let reply;const p=page(()=>new Promise(resolve=>{reply=resolve;}));p.picker.open();p.picker.activate(0);await p.tick(250);
+    p.setContext({guild:'other',bot:'another',generation:'two'});p.picker.sync();
+    reply({success:true,guild_id:'g',channel_id:'a',members:[{name:'Old'}]});await p.settle();
+    p.picker.choose(1);assert.equal(p.changes(),0);assert.equal(p.picker.preview.hidden,true);
+});
+
+test('empty room, permission errors and untrusted member markup remain distinct',async()=>{
+    const p=page(async()=>{throw new Error('无权读取该频道成员');});p.picker.open();p.picker.activate(0);await p.tick(250);
+    assert.match(p.picker.preview.textContent,/无权/);assert.doesNotMatch(p.picker.preview.textContent,/当前没有成员/);
+    const empty=page((id,ctx)=>({success:true,guild_id:ctx.guild,channel_id:id,members:[]}));empty.picker.open();empty.picker.activate(0);await empty.tick(250);assert.match(empty.picker.preview.textContent,/当前没有成员/);
+    const markup=page((id,ctx)=>({success:true,guild_id:ctx.guild,channel_id:id,members:[{name:'<img onerror=bad()>',bot:true}]}));markup.picker.open();markup.picker.activate(0);await markup.tick(250);assert.match(markup.picker.preview.textContent,/<img onerror=bad\(\)>/);assert.match(markup.picker.preview.textContent,/机器人/);
+});
+
+test('background refresh retains the same member DOM and stops after closing',async()=>{
+    const p=page();p.picker.open();p.picker.activate(0);await p.tick(250);
+    const list=p.picker.preview.querySelector('.channel-members-list');list.scrollTop=12;
+    await p.tick(4000);assert.equal(p.calls.length,2);assert.equal(p.picker.preview.querySelector('.channel-members-list'),list);assert.equal(list.scrollTop,12);
+    p.picker.close();await p.tick(5000);assert.equal(p.calls.length,2);
+});
+
+test('keyboard selection and touch info preview preserve explicit selection',async()=>{
+    const p=page();p.picker.trigger.fire('keydown',{key:'ArrowDown'});await p.tick(250);assert.equal(p.changes(),0);
+    p.picker.trigger.fire('keydown',{key:'ArrowDown'});p.picker.trigger.fire('keydown',{key:'Enter'});assert.equal(p.select.value,'b');
+    p.picker.open();p.picker.rows[0].row.children[1].fire('click');await p.settle();assert.equal(p.select.value,'b');assert.equal(p.picker.preview.hidden,false);
+    p.picker.trigger.fire('keydown',{key:'Escape'});assert.equal(p.picker.menu.hidden,true);
+});
+
+test('side preview flips inside viewport and disabled selector cannot open',async()=>{
+    const p=page();p.picker.trigger.geometry={left:750,right:890,top:80,bottom:122,width:140,height:42};p.picker.open();p.picker.activate(0);await p.tick(250);
+    assert.ok(parseFloat(p.picker.preview.style.left)+parseFloat(p.picker.preview.style.width)<=892);
+    p.select.disabled=true;p.picker.sync();p.picker.open();assert.equal(p.picker.menu.hidden,true);
+});

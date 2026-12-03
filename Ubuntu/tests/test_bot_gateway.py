@@ -46,6 +46,14 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.monitor.pong.is_set())
         self.assertEqual('online', self.health.snapshot().bot_state)
 
+    async def test_voice_events_and_new_connection_invalidate_member_snapshots(self):
+        callback=mock.Mock();self.monitor.voice_change=callback
+        await self.monitor.handle_raw(packet(1,{'code':0}))
+        callback.assert_called_once_with()
+        for index,name in enumerate(['joined_channel','exited_channel']):
+            await self.monitor.handle_raw(packet(0,{'extra':{'type':name,'body':{'channel_id':'voice'}}},sequence=index+1))
+        self.assertEqual([mock.call(),mock.call('voice'),mock.call('voice')],callback.call_args_list)
+
     async def test_reconnect_signal_closes_socket_and_clears_old_queue(self):
         await self.receiver.pkg_queue.put({'old_event': True})
         await self.monitor.handle_raw(packet(5))

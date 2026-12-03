@@ -63,7 +63,7 @@ def register_management(app, hub, auth):
             return True, failure("需要机器人管理权限", "BOT_FORBIDDEN", 403)
         if spec.method != "GET" and role == "viewer":
             return True, failure("当前机器人仅有查看权限", "BOT_FORBIDDEN", 403)
-        if action in PLAYBACK_WRITE_ACTIONS or action == "playlist.current":
+        if action in PLAYBACK_WRITE_ACTIONS or action in {"playlist.current", "channel.members"}:
             if not guild or not channel:
                 return True, failure("必须指定服务器和频道", "BAD_REQUEST", 400)
         if action in {"channel.list","channel.active"} and not guild:
