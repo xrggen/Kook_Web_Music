@@ -3,8 +3,9 @@
     'use strict';
     let instance = 0;
     class ChannelPicker {
-        constructor(select, {getContext, fetchMembers}) {
+        constructor(select, {getContext, fetchMembers, watchMembers}) {
             this.select = select; this.getContext = getContext; this.fetchMembers = fetchMembers;
+            this.watchMembers = watchMembers;
             this.serial = 0; this.rows = []; this.active = -1; this.opened = false;
             this.uid = 'channel-picker-' + (++instance);
             this.trigger = this.el('button', 'channel-picker-trigger ' + select.className);
@@ -138,6 +139,8 @@
         }
         hidePreview() {
             ++this.serial; clearTimeout(this.hoverTimer); clearTimeout(this.refreshTimer);
+            this.stopWatching?.(); this.stopWatching = null; this.watching = null; this.reading = false; this.dirty = false;
+            this.watchEpoch = (this.watchEpoch || 0)+1;
             this.controller?.abort(); this.controller = null; this.preview.hidden = true;
             this.memberSignature = '';
         }
@@ -176,6 +179,27 @@
         async showPreview(index, quiet = false) {
             clearTimeout(this.hoverTimer); clearTimeout(this.refreshTimer); clearTimeout(this.hideTimer);
             if (!this.opened || index !== this.active || this.openContext !== this.contextKey()) return;
+            if (this.watchMembers && this.watching !== index) {
+                this.watching = index;
+                const epoch = this.watchEpoch = (this.watchEpoch || 0)+1;
+                this.preview.replaceChildren(this.el('strong','channel-members-heading',this.rows[index].name),this.el('div','channel-members-message','正在连接成员事件…'));
+                this.preview.hidden = false; this.positionPreview(this.rows[index].row);
+                this.stopWatching = this.watchMembers(this.rows[index].id,this.context(),notice=>{
+                    if (!this.opened || this.watchEpoch !== epoch || this.watching !== index || index !== this.active || this.openContext !== this.contextKey()) return;
+                    if (['ready','changed','resync'].includes(notice.type)) {
+                        this.dirty = true;
+                        if (!this.reading) { clearTimeout(this.refreshTimer); this.refreshTimer = setTimeout(()=>this.showPreview(index,true),150); }
+                    } else {
+                        this.controller?.abort(); ++this.serial; this.reading = false; this.dirty = false;
+                        this.preview.replaceChildren(this.el('strong','channel-members-heading',this.rows[index].name),
+                            this.el('div','channel-members-message is-error',notice.type==='unavailable'?'成员连接已断开，名单暂不可用':'成员实时更新不可用，请重新打开'));
+                        this.memberSignature = ''; this.positionPreview(this.rows[index].row);
+                    }
+                });
+                return;
+            }
+            if (this.reading) { this.dirty = true; return; }
+            this.reading = true; this.dirty = false;
             this.controller?.abort(); this.controller = new AbortController();
             const requestId = ++this.serial, item = this.rows[index], context = this.context();
             const current = () => this.opened && index === this.active && requestId === this.serial && this.openContext === this.contextKey();
@@ -221,7 +245,10 @@
                     this.el('div', 'channel-members-message is-error', error.message || '暂时无法读取频道成员'));
                 this.positionPreview(item.row);
             }
-            if (current()) this.refreshTimer = setTimeout(() => this.showPreview(index, true), 4000);
+            if (current()) {
+                this.reading = false;
+                if (this.dirty) this.refreshTimer = setTimeout(() => this.showPreview(index,true),150);
+            }
         }
     }
     root.KookChannelPicker = ChannelPicker;

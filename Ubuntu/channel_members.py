@@ -10,6 +10,7 @@ from collections import OrderedDict
 from urllib.parse import urlsplit
 
 import requests
+from shared.member_events import SERVICE_MEMBERS
 
 IDENTIFIER = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 
@@ -63,10 +64,15 @@ class MemberDirectory:
         except (requests.RequestException, ValueError, UnicodeError):
             raise MembersError('MEMBERS_UNAVAILABLE', '暂时无法读取频道成员') from None
 
-    def _fetch(self, guild, channel):
+    def validate_target(self, guild, channel):
+        if not all(isinstance(value,str) and IDENTIFIER.fullmatch(value) for value in (guild,channel)):
+            raise MembersError('INVALID_TARGET', '请指定有效的服务器和频道', 400)
         detail = self._api('channel/view', {'target_id': channel})
         if not isinstance(detail, dict) or str(detail.get('guild_id')) != guild or detail.get('type') != 2:
             raise MembersError('CHANNEL_MISMATCH', '频道不属于所选服务器或不是语音频道', 403)
+
+    def _fetch(self, guild, channel):
+        self.validate_target(guild, channel)
         users = self._api('channel/user-list', {'channel_id': channel})
         if not isinstance(users, list) or len(users) > 1000:
             raise MembersError('MEMBERS_INVALID_RESPONSE', '频道成员响应格式无效')
@@ -152,3 +158,4 @@ def configure(token):
 
 def invalidate(channel=None):
     if _directory: _directory.invalidate(channel)
+    SERVICE_MEMBERS.publish(channel, channel_id=channel)

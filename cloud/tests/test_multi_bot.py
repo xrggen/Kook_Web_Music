@@ -164,6 +164,24 @@ class CloudAuthorizationTests(RegistryFixture):
         return {"Idempotency-Key":key,"X-Kook-Service-Generation":"generation-"+bot_id,
             "X-Kook-Connection-Epoch":"connection-"+bot_id}
 
+    def test_member_subscription_tickets_require_target_scope_and_allow_read_only_viewers(self):
+        from cloud.member_events import MemberSockets,register_member_events
+        self.hub.member_sockets=MemberSockets(self.hub)
+        register_member_events(self.app,self.hub,auth)
+        import inspect
+        if 'server_name' in inspect.signature(self.client.set_cookie).parameters:
+            self.client.set_cookie('localhost',auth.SESSION_COOKIE,'synthetic-session')
+        else: self.client.set_cookie(auth.SESSION_COOKIE,'synthetic-session')
+        with mock.patch.object(self.hub,'bot_status',return_value={'connected':True,'service_ready':True}):
+            url='/api/bots/bot-a/channels/members/subscribe'
+            self.assertEqual(400,self.client.post(url,json={'guild_id':'guild'}).status_code)
+            self.assertEqual(403,self.client.post('/api/bots/bot-b/channels/members/subscribe',json={'guild_id':'guild','channel_id':'channel'}).status_code)
+            bots.set_member('bot-a',{'user_id':2,'role':'viewer','scopes':[{'guild_id':'guild','channel_id':'channel'}]})
+            result=self.client.post(url,json={'guild_id':'guild','channel_id':'channel'})
+            self.assertEqual(200,result.status_code);self.assertEqual('kook-members-v1',result.get_json()['protocol'])
+            self.assertEqual([],self.hub.calls)
+        self.hub.member_sockets.auth_pool.shutdown(wait=True)
+
     def test_user_only_lists_granted_bot_and_cannot_search_other_bot(self):
         rows=self.client.get("/api/bots").get_json()["bots"]
         self.assertEqual(["bot-a"],[r["bot_id"] for r in rows])
@@ -307,6 +325,20 @@ class RelayIdentityTests(RegistryFixture):
         with self.assertRaises(EdgeOfflineError):
             asyncio.run(self.hub._call_async("agent-a","music.search",{},1,expected_context={"bot_id":"bot-a","service_generation":"old"}))
         self.assertEqual(1,len(conn.ws.sent))  # only hello_ack, no command
+
+    def test_member_events_are_context_bound_and_duplicate_sequences_are_ignored(self):
+        conn=AgentConnection('agent-a',FakeSocket(),protocol_version=2)
+        hello=self.hello();hello['payload']['capabilities']=['member-events-v1']
+        asyncio.run(self.hub._handle_message(conn,json.dumps(hello)))
+        notice={'v':2,'type':'event','event':'members.changed','seq':1,'bot_id':'bot-a',
+                'connection_epoch':conn.connection_epoch,'service_generation':'service-a',
+                'payload':{'channel_id':'channel','revision':2}}
+        with mock.patch.object(self.hub.member_sockets,'publish') as publish:
+            asyncio.run(self.hub._handle_message(conn,json.dumps(notice)))
+            asyncio.run(self.hub._handle_message(conn,json.dumps(notice)))
+            self.assertEqual(1,publish.call_count)
+            self.assertEqual('bot-a',publish.call_args.args[0])
+        self.assertTrue(self.hub.bot_status('bot-a')['member_events_ready'])
 
 
 if __name__=="__main__":unittest.main()

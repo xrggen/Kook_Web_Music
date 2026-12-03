@@ -273,7 +273,7 @@ class EdgeAgentSupervisor:
                     "bot": {"id": identity["bot_id"], "name": identity.get("name", ""), "avatar": identity.get("avatar", "")},
                     "service_ready": bool(identity.get("service_ready")), "bot_identity_ready": True,
                     "bot_gateway_ready": bool(identity.get("bot_gateway_ready")),
-                    "active_port": port, "capabilities": sorted(ACTIONS),
+                    "active_port": port, "capabilities": sorted([*ACTIONS,'member-events-v1']),
                 }))
                 acknowledgement = await ws.receive(timeout=12)
                 if acknowledgement.type not in {aiohttp.WSMsgType.TEXT, aiohttp.WSMsgType.BINARY}:
@@ -288,6 +288,7 @@ class EdgeAgentSupervisor:
                     asyncio.create_task(self._heartbeat_loop(ws)),
                     asyncio.create_task(self._runtime_sync_loop(ws)),
                     asyncio.create_task(self._topology_sync_loop(ws, cfg)),
+                    asyncio.create_task(self._member_events_loop(ws)),
                 ]
                 try:
                     async for message in ws:
@@ -360,6 +361,18 @@ class EdgeAgentSupervisor:
                 await self._send_full_state(ws, cfg)
             except Exception as exc:
                 LOGGER.warning("Topology state sync failed: %s", type(exc).__name__)
+
+    async def _member_events_loop(self, ws):
+        from shared.member_events import SERVICE_MEMBERS
+        import queue
+        subscription = SERVICE_MEMBERS.subscribe()
+        try:
+            while not ws.closed:
+                try: notice = await asyncio.to_thread(subscription.get,1)
+                except queue.Empty: continue
+                if notice is None: break
+                await self._emit(ws,'members.changed',{'channel_id':notice.get('channel_id'),'revision':notice['revision']})
+        finally: subscription.close()
 
     async def _send_full_state(self, ws: aiohttp.ClientWebSocketResponse, cfg: EdgeRelayConfig) -> None:
         payload = await asyncio.to_thread(self._build_full_state, cfg)

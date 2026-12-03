@@ -5,7 +5,7 @@
     if (!user) return;
     const originalFetch = window.fetch.bind(window);
     const runtimePaths = new Set([
-        '/api/guilds', '/api/channels', '/api/channels/active', '/api/channels/members', '/api/search',
+        '/api/guilds', '/api/channels', '/api/channels/active', '/api/channels/members', '/api/channels/members/subscribe', '/api/search',
         '/api/join', '/api/leave', '/api/play', '/api/playlist', '/api/playlist/add',
         '/api/playlist/current', '/api/playlist/repeat', '/api/playlist/single-repeat',
         '/api/playlist/promote', '/api/remove', '/api/clear', '/api/pause', '/api/resume',

@@ -140,6 +140,7 @@ USER_API_EXACT = {
     "/api/channels",
     "/api/channels/active",
     "/api/channels/members",
+    "/api/channels/members/events",
     "/api/search",
     "/api/join",
     "/api/leave",

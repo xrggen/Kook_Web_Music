@@ -81,6 +81,22 @@ class DesktopBridge(WindowControls):
         self._preferences = Path(profile).parent / 'ui-preferences.json'
         self._restart = restart
         self._restart_lock = threading.Lock()
+        from desktop.member_watch import MemberWatch
+        self._members = MemberWatch(base_url,self._member_notice)
+
+    def _member_notice(self,notice):
+        import json
+        if self._allowed():
+            self._window.evaluate_js('window.dispatchEvent(new CustomEvent("kook-members-event",{detail:'+json.dumps(notice,ensure_ascii=True)+'}))')
+
+    def members_watch(self,guild,channel,watch_id):
+        return self._members.start(guild,channel,watch_id) if self._allowed() else {'ok':False}
+
+    def members_unwatch(self,watch_id):
+        if self._allowed(): self._members.stop(watch_id)
+
+    def members_close(self):
+        self._members.close()
 
     def request(self, action, payload=None):
         return self._service.invoke(action, payload) if self._allowed() else {'ok': False, 'error': '窗口来源无效'}
@@ -152,6 +168,7 @@ def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
     controls._window = window
     window.events.before_show += configure_native_frame
     window.events.closed += controls.qr_cancel
+    window.events.closed += controls.members_close
 
     def window_state(maximized):
         controls._maximized = maximized

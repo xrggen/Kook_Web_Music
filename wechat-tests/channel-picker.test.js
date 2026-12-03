@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 
-function page(loader) {
+function page(loader,watchMembers) {
     const timers=new Map(),listeners={},calls=[];let now=0,sequence=0,changes=0;
     class Element {
         constructor(tag='div'){this.tag=tag;this.children=[];this.events={};this.attrs={};this.dataset={};this.style={};this.hidden=false;this.className='';this.value='';this.disabled=false;this.scrollTop=0;this._text='';this.classList={add:name=>{this.className+=' '+name;},toggle:(name,on)=>{const words=new Set(this.className.split(' '));on?words.add(name):words.delete(name);this.className=[...words].join(' ');}};}
@@ -39,7 +39,7 @@ function page(loader) {
         setTimeout:(fn,delay)=>{const id=++sequence;timers.set(id,{fn,at:now+delay});return id;},clearTimeout:id=>timers.delete(id)};
     vm.runInNewContext(fs.readFileSync(require.resolve('../windows/static/js/channel-picker.js'),'utf8'),sandbox);
     let context={guild:'g',bot:'robot',generation:'one'};
-    const picker=new window.KookChannelPicker(select,{getContext:()=>context,fetchMembers:async(id,ctx,signal)=>{calls.push({id,ctx,signal});return loader?loader(id,ctx):{success:true,guild_id:ctx.guild,channel_id:id,members:[{id:'u',name:'User '+id,bot:false}]};}});
+    const picker=new window.KookChannelPicker(select,{getContext:()=>context,watchMembers,fetchMembers:async(id,ctx,signal)=>{calls.push({id,ctx,signal});return loader?loader(id,ctx):{success:true,guild_id:ctx.guild,channel_id:id,members:[{id:'u',name:'User '+id,bot:false}]};}});
     return {picker,select,calls,document,window,timers,changes:()=>changes,setContext:value=>{context=value;},
         emit(type,target){for(const fn of listeners[type]||[])fn({target});},
         async tick(ms){now+=ms;const ready=[...timers].filter(([,timer])=>timer.at<=now);for(const [id,timer]of ready){timers.delete(id);timer.fn();}for(let i=0;i<8;i++)await Promise.resolve();},
@@ -87,11 +87,32 @@ test('empty room, permission errors and untrusted member markup remain distinct'
     const markup=page((id,ctx)=>({success:true,guild_id:ctx.guild,channel_id:id,members:[{name:'<img onerror=bad()>',bot:true}]}));markup.picker.open();markup.picker.activate(0);await markup.tick(250);assert.match(markup.picker.preview.textContent,/<img onerror=bad\(\)>/);assert.match(markup.picker.preview.textContent,/机器人/);
 });
 
-test('background refresh retains the same member DOM and stops after closing',async()=>{
+test('an idle open preview never polls members and closing cancels all work',async()=>{
     const p=page();p.picker.open();p.picker.activate(0);await p.tick(250);
     const list=p.picker.preview.querySelector('.channel-members-list');list.scrollTop=12;
-    await p.tick(4000);assert.equal(p.calls.length,2);assert.equal(p.picker.preview.querySelector('.channel-members-list'),list);assert.equal(list.scrollTop,12);
-    p.picker.close();await p.tick(5000);assert.equal(p.calls.length,2);
+    await p.tick(60000);assert.equal(p.calls.length,1);assert.equal(p.picker.preview.querySelector('.channel-members-list'),list);assert.equal(list.scrollTop,12);
+    p.picker.close();await p.tick(5000);assert.equal(p.calls.length,1);
+});
+
+test('event ready initializes once, burst changes coalesce and closing unsubscribes',async()=>{
+    let notify,stopped=0;const p=page(null,(_id,_context,callback)=>{notify=callback;return ()=>stopped++;});
+    p.picker.open();p.picker.activate(0);await p.tick(250);assert.equal(p.calls.length,0);
+    notify({type:'ready'});await p.tick(150);assert.equal(p.calls.length,1);
+    await p.tick(60000);assert.equal(p.calls.length,1);
+    notify({type:'changed'});notify({type:'changed'});notify({type:'resync'});await p.tick(150);assert.equal(p.calls.length,2);
+    p.picker.close();assert.equal(stopped,1);notify({type:'changed'});await p.tick(5000);assert.equal(p.calls.length,2);
+});
+
+test('events during a read trigger one follow-up; obsolete subscriptions cannot update reopened previews',async()=>{
+    const notifications=[],pending=[];const p=page(()=>new Promise(resolve=>pending.push(resolve)),(_id,_ctx,notify)=>{notifications.push(notify);return ()=>{};});
+    p.picker.open();p.picker.activate(0);await p.tick(250);notifications[0]({type:'ready'});await p.tick(150);
+    notifications[0]({type:'changed'});notifications[0]({type:'changed'});
+    pending.shift()({success:true,guild_id:'g',channel_id:'a',members:[]});await p.settle();await p.tick(150);assert.equal(p.calls.length,2);
+    p.picker.close();p.picker.open();p.picker.activate(0);await p.tick(250);
+    notifications[0]({type:'changed'});await p.tick(500);assert.equal(p.calls.length,2);
+    notifications[1]({type:'ready'});await p.tick(150);assert.equal(p.calls.length,3);
+    notifications[1]({type:'unavailable'});assert.match(p.picker.preview.textContent,/断开/);assert.equal(p.calls[2].signal.aborted,true);
+    p.picker.close();
 });
 
 test('periodic option status rewrites preserve the open menu, scroll and pending preview',async()=>{

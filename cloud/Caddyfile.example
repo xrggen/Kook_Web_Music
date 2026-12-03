@@ -6,7 +6,13 @@
 # 供 ACME HTTP-01 challenge 使用。443 不作为本项目正式业务入口。
 https://music.example.com:28443 {
     encode zstd gzip
+    @members path /client/v1/member-events
+    handle @members {
+        reverse_proxy 127.0.0.1:18476
+    }
+    handle {
     reverse_proxy 127.0.0.1:18473
+    }
 }
 
 # Edge WSS 使用独立非标准端口池。所有入口收敛到同一个本地 RelayHub。

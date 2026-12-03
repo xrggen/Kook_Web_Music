@@ -151,6 +151,11 @@ def register_routes(app, bot):
     except ImportError:
         from channel_members import configure, MembersError
     member_directory = configure(BOT_TOKEN)
+    try:
+        from .member_stream import register_member_stream
+    except ImportError:
+        from member_stream import register_member_stream
+    register_member_stream(app, member_directory)
 
     @app.get('/api/channels/members')
     def channel_members():

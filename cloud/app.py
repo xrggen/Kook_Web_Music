@@ -94,6 +94,8 @@ def create_app(hub: RelayHub) -> Flask:
 
     proxy = RuntimeProxy(hub, control_auth)
     register_management(app,hub,control_auth)
+    from .member_events import register_member_events
+    register_member_events(app,hub,control_auth)
     register_runtime_proxy_routes(app, proxy)
     control_auth.register_auth(app)
     if os.environ.get("CLOUD_ALLOW_LEGACY_SINGLE_BOT","").lower()=="true":

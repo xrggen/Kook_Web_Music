@@ -51,6 +51,7 @@ def register_management(app, hub, auth):
             g.cloud_bot_id=bot_id
             return True, None
         action = HTTP_ROUTE_ACTIONS.get((request.method,"/api"+suffix))
+        if suffix == '/channels/members/subscribe' and request.method == 'POST': action = 'channel.members'
         if action is None:
             return True, failure("不支持的机器人动作", "UNKNOWN_ACTION", 404)
         spec = ACTIONS[action]

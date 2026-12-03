@@ -53,6 +53,7 @@ class AgentConnection:
     service_ready: bool = False
     bot_identity_ready: bool = False
     bot_gateway_ready: bool = False
+    member_events_ready: bool = False
 
 
 class RelayHub:
@@ -66,6 +67,8 @@ class RelayHub:
         self._state: dict[str, dict[str, Any]] = {}
         self._state_lock = threading.RLock()
         self._runner: web.AppRunner | None = None
+        from .member_events import MemberSockets
+        self.member_sockets = MemberSockets(self)
 
     def start(self, timeout: float = 10.0) -> None:
         if self._thread and self._thread.is_alive():
@@ -99,6 +102,7 @@ class RelayHub:
         app = web.Application(client_max_size=MAX_MESSAGE_BYTES)
         app.router.add_get("/edge/v1/connect", self._websocket_handler)
         app.router.add_get("/edge/v2/connect", self._websocket_handler)
+        app.router.add_get('/client/v1/member-events', self.member_sockets.handler)
         app.router.add_get("/healthz", self._relay_health)
         self._runner = web.AppRunner(app, access_log=None)
         await self._runner.setup()
@@ -148,6 +152,7 @@ class RelayHub:
             if is_current:
                 self._connections.pop(agent_id, None)
                 agent_registry.mark_disconnected(agent_id)
+                self.member_sockets.publish(connection.bot_id,{'type':'unavailable'})
             for future in list(connection.pending.values()):
                 if not future.done():
                     future.set_exception(EdgeOfflineError("edge disconnected"))
@@ -167,6 +172,9 @@ class RelayHub:
         message_type = message["type"]
 
         if message_type == "hello":
+            hello_payload = message.get('payload')
+            capabilities = hello_payload.get('capabilities') if isinstance(hello_payload,dict) else None
+            connection.member_events_ready = isinstance(capabilities,list) and 'member-events-v1' in capabilities
             payload = message.get("payload") or {}
             if not isinstance(payload, dict) or str(payload.get("agent_id", "")) != connection.agent_id:
                 await connection.ws.close(code=4003, message=b"agent mismatch")
@@ -264,7 +272,7 @@ class RelayHub:
                 if isinstance(seq,bool) or not isinstance(seq,int) or not 0<=seq<=2**53:
                     await connection.ws.close(code=4002,message=b"invalid sequence")
                     return
-                if event_name not in {"state.full","state.runtime","state.account"}:
+                if event_name not in {"state.full","state.runtime","state.account","members.changed"}:
                     await connection.ws.close(code=4002,message=b"unsupported event")
                     return
                 if event_name=="state.full":
@@ -274,10 +282,23 @@ class RelayHub:
                             or not isinstance(payload.get("runtime",{}),dict)):
                         await connection.ws.close(code=4002,message=b"invalid topology")
                         return
+                previous_ready = (connection.service_ready,connection.bot_gateway_ready)
                 for key in ("service_ready","bot_identity_ready","bot_gateway_ready"):
                     if key in payload:
                         setattr(connection,key,payload[key] is True)
-                self._apply_event(connection.agent_id, event_name, payload, message)
+                if event_name == 'members.changed':
+                    from .member_events import ID
+                    channel = payload.get('channel_id')
+                    revision = payload.get('revision')
+                    if (set(payload)-{'channel_id','revision'} or seq < 1 or
+                            (channel is not None and (not isinstance(channel,str) or not ID.fullmatch(channel))) or
+                            type(revision) is not int or not 0<=revision<=2**53):
+                        await connection.ws.close(code=4002,message=b'invalid member event'); return
+                    if self._apply_event(connection.agent_id,event_name,{},message):
+                        self.member_sockets.publish(connection.bot_id,{'type':'changed' if channel else 'resync','channel_id':channel,'revision':revision})
+                else:
+                    if self._apply_event(connection.agent_id, event_name, payload, message) and previous_ready != (connection.service_ready,connection.bot_gateway_ready):
+                        self.member_sockets.publish(connection.bot_id,{'type':'resync'})
 
     def _apply_event(self, agent_id: str, event_name: str, payload: dict[str, Any], envelope: dict[str, Any]) -> None:
         now = time.time()
@@ -285,7 +306,7 @@ class RelayHub:
             state = self._state.setdefault(agent_id, {"agent_id": agent_id, "full": {}, "runtime": {}, "last_event_at": now, "seq": 0})
             seq = int(envelope.get("seq") or 0)
             if seq and seq <= int(state.get("seq") or 0):
-                return
+                return False
             if seq:
                 state["seq"] = seq
             state["last_event_at"] = now
@@ -302,6 +323,7 @@ class RelayHub:
                 state["runtime"] = copy.deepcopy(payload)
             elif event_name == "state.account":
                 state["accounts"] = copy.deepcopy(payload)
+            return True
 
     async def _call_async(self, agent_id: str, action: str, payload: dict[str, Any] | None, timeout: float | None, command_id: str | None = None, expected_context: dict | None = None) -> dict[str, Any]:
         import secrets
@@ -364,6 +386,7 @@ class RelayHub:
             "service_ready":bool(current and connection.service_ready),
             "bot_identity_ready":bool(current and connection.bot_identity_ready),
             "bot_gateway_ready":bool(current and connection.bot_gateway_ready),
+            "member_events_ready":bool(current and connection.member_events_ready),
             "snapshot_fresh":fresh,"snapshot_at":state.get("runtime_at"),
             "service_generation":connection.service_generation if current else None,
             "connection_epoch":connection.connection_epoch if current else None}

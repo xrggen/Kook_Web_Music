@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     restorePreferences();
     if (window.KookChannelPicker) new window.KookChannelPicker(document.getElementById('voice-channel-select'), {
         getContext: () => ({guild: String(currentGuildId || ''), bot: window.KookBotContext?.botId || ''}),
+        watchMembers: (channel,context,notify) => window.KookMemberEvents.subscribe(channel,context,notify),
         fetchMembers: (channel, context, signal) => requestJSON(`/api/channels/members?guild_id=${encodeURIComponent(context.guild)}&channel_id=${encodeURIComponent(channel)}`, {signal, cache: 'no-store'})
     });
     bindEvents();
