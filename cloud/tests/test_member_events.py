@@ -74,4 +74,3 @@ class MemberSocketTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.manager.consume(ticket))
         for value in ('../bad','bad?query',''):
             with self.assertRaises(ValueError):self.ticket(channel=value)
-

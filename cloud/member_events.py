@@ -83,6 +83,8 @@ class MemberSockets:
             loop = asyncio.get_running_loop()
             if not await loop.run_in_executor(self.auth_pool,self.authorized,target):
                 await ws.close(code=4003,message=b'member access denied'); return ws
+            if sum(item[1]['actor']==target['actor'] for item in self.listeners.values())>=2:
+                await ws.close(code=4003,message=b'member connection capacity reached'); return ws
             queue = asyncio.Queue(maxsize=1)
             self.listeners[key] = (queue,target)
             await ws.send_json(self.frame(target,{'type':'ready'}))

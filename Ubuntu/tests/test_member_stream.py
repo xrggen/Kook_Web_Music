@@ -26,4 +26,3 @@ class MemberStreamTests(unittest.TestCase):
             bus.publish('voice',channel_id='voice');changed=next(response.response).decode()
             self.assertIn('"type":"changed"',changed);directory.get.assert_not_called()
             response.close();self.assertEqual(0,len(bus.subscribers))
-

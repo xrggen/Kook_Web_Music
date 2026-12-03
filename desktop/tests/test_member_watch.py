@@ -23,4 +23,3 @@ class NativeMemberWatchTests(unittest.TestCase):
         self.assertFalse(bridge.members_watch('guild','voice','watch')['ok'])
         self.assertIsNone(bridge._members.loop)
         bridge._member_notice({'type':'ready'});bridge._window.evaluate_js.assert_not_called()
-
