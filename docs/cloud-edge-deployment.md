@@ -6,7 +6,7 @@
 
 | 节点 | 入口 | 用途 |
 | --- | --- | --- |
-| Cloud 公网 | TCP `28443` | 浏览器与小程序的 HTTPS Web/API |
+| Cloud 公网 | TCP `28443` | 浏览器与小程序的 HTTPS Web/API，以及成员通知 WSS |
 | Cloud 公网 | TCP `28470–28479` | Edge WSS 端口池，V3 路径 `/edge/v2/connect`；旧接入为 `/edge/v1/connect` |
 | Cloud 回环 | `127.0.0.1:18473`、`127.0.0.1:18476` | Flask 与 RelayHub |
 | Windows V3 绿色版回环 | `127.0.0.1:18483–18485` | Service、网易云 API、QQ API |
@@ -55,7 +55,9 @@ python cloud/run.py
 curl -fsS http://127.0.0.1:18473/healthz
 ```
 
-部署 [Caddy 示例](../cloud/Caddyfile.example)前替换所有 `music.example.com`，并按实际环境校验证书和配置。HTTPS `28443` 转发到 Cloud Flask，WSS 端口池仅在指定路径转发到 RelayHub。用 `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` 检查配置，再由服务管理器加载。
+部署 [Caddy 示例](../cloud/Caddyfile.example)前替换所有 `music.example.com`，并按实际环境校验证书和配置。Web HTTPS 入口的 `/client/v1/member-events` 转发到 RelayHub `127.0.0.1:18476`，其余页面/API 转发到 Flask `127.0.0.1:18473`；Edge WSS 端口池仍仅接受指定接入路径。用 `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` 检查配置，再由服务管理器加载。
+
+小程序还需在微信平台将相同 Cloud 主机与 Web 端口登记为 **socket 合法域名**，例如 `wss://music.example.com:28443`，保留原有域名。HTTPS 请求可用不代表 WSS 已获准；不要关闭域名或 TLS 校验。成员通知使用短时一次性票据，不能将其写入代理 URL 或日志，见 [成员事件协议](member-events-protocol.md)。
 
 Cloud 可用 [systemd 示例](deployment.md#systemd)托管，把启动脚本、服务名和解释器改为 Cloud 对应值。Cloud 的 Relay 与状态缓存保存在进程内，先使用单进程部署。
 
