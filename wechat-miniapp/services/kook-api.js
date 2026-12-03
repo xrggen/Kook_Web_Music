@@ -19,7 +19,7 @@ function createKookClient(wxApi) {
   let sessionCookie = '', csrf = '', user = null, generation = 0
   let botMode = false, selectedBot = '', botRows = []
   let observedBotProtocol = false
-  const active = new Set(), qrSessions = new Map()
+  const active = new Map(), qrSessions = new Map()
   let qrGeneration = 0
   function clear() { sessionCookie = ''; csrf = ''; user = null; qrSessions.clear(); botMode = false; selectedBot = ''; botRows = [] }
   function captureCookies(result) {
@@ -35,7 +35,7 @@ function createKookClient(wxApi) {
       else csrf = match[2]
     }
   }
-  function request(path, { method = 'GET', data, publicLogin = false, platformResponse = false, acceptedCodes = [200], neteaseStatus = false, debugResponse = false } = {}) {
+  function request(path, { method = 'GET', data, publicLogin = false, platformResponse = false, acceptedCodes = [200], neteaseStatus = false, debugResponse = false, timeout = config.requestTimeoutMs, onCancel } = {}) {
     if (!path.startsWith('/') || path.startsWith('//') || /[\r\n]/.test(path)) return Promise.reject(error('无效请求路径', 'BAD_REQUEST'))
     const wechatAuth = path.startsWith(WECHAT_AUTH)
     const runtime = path.startsWith('/api/') && !path.startsWith('/api/auth/') && !path.startsWith('/api/admin/') && path !== '/api/bots'
@@ -59,7 +59,7 @@ function createKookClient(wxApi) {
         if (method !== 'GET') header['X-CSRF-Token'] = csrf
       }
       try {
-        task = wxApi.request({ url: config.apiBaseUrl + path, method, data, header, timeout: config.requestTimeoutMs,
+        task = wxApi.request({ url: config.apiBaseUrl + path, method, data, header, timeout,
           success: result => {
             if (done) return
             if (epoch !== generation) { finish(reject, error('请求已取消', 'CANCELLED')); return }
@@ -85,7 +85,7 @@ function createKookClient(wxApi) {
               (acceptedCodes.includes(Number(responseCode)) || !neteaseStatus && body.success === true) : body.success === true
             if (result.statusCode < 200 || result.statusCode >= 300 || !accepted) {
               const code = result.statusCode === 428 ? 'PASSWORD_REQUIRED' : result.statusCode === 403 ? 'FORBIDDEN' :
-                result.statusCode === 429 ? 'RATE_LIMITED' : responseCode || 'SERVICE_ERROR'
+                result.statusCode === 429 ? 'RATE_LIMITED' : body.code || responseCode || 'SERVICE_ERROR'
               if (wechatAuth) {
                 const message = ({ 400: '微信登录凭证无效或已过期，请重新操作', 403: '无法完成此操作，请检查账号状态', 404: '微信登录暂不可用，仍可使用账号密码登录',
                   409: '该微信或控制台账号已有绑定，请先解除原绑定', 428: '请先使用账号密码登录并修改临时密码', 429: '操作过于频繁，请稍后再试',
@@ -109,7 +109,11 @@ function createKookClient(wxApi) {
             path === '/change-password' ? '密码修改结果未确认，请重新登录确认，不要重复提交' : path === '/logout' ? '服务端注销未确认，本机会话已清除' :
               method === 'GET' ? '无法连接 KOOK 服务，请检查网络与 request 合法域名' :
                 '操作结果暂未确认，请刷新频道状态；不要连续重试', epoch !== generation ? 'CANCELLED' : 'NETWORK_ERROR')) })
-        if (!done && task) active.add(task)
+        if (!done && task) {
+          const cancel = () => { finish(reject, error('请求已取消', 'CANCELLED')); try { task.abort?.() } catch {} }
+          active.set(task, cancel)
+          onCancel?.(cancel)
+        }
       } catch { finish(reject, error('网络请求未能发起', 'NETWORK_ERROR')) }
     })
   }
@@ -187,6 +191,12 @@ function createKookClient(wxApi) {
       client.abortAll(); selectedBot = id
     },
     botId: () => selectedBot,
+    botContext: () => {
+      const bot = botRows.find(row => row.bot_id === selectedBot)
+      return bot ? { bot_id: bot.bot_id, role: bot.role, connected: bot.connected === true, service_ready: bot.service_ready === true,
+        service_generation: bot.service_generation || '', connection_epoch: bot.connection_epoch || '' } : null
+    },
+    canControl: () => !botMode || botRows.some(row => row.bot_id === selectedBot && ['operator', 'manager'].includes(row.role)),
     botMode: () => botMode,
     hasSession: () => Boolean(sessionCookie && csrf && user),
     forgetSession() { client.abortAll(); clear() },
@@ -208,6 +218,14 @@ function createKookClient(wxApi) {
     guilds: () => request('/api/guilds'),
     channels(guild) { if (!validId(guild)) return Promise.reject(error('请选择服务器', 'CONTEXT_REQUIRED')); return request(`/api/channels?guild_id=${encodeURIComponent(guild)}`) },
     active(guild) { if (!validId(guild)) return Promise.reject(error('请选择服务器', 'CONTEXT_REQUIRED')); return request(`/api/channels/active?guild_id=${encodeURIComponent(guild)}`) },
+    members(value, options = {}) {
+      const ctx = context(value)
+      return request(`/api/channels/members?guild_id=${encodeURIComponent(ctx.guild_id)}&channel_id=${encodeURIComponent(ctx.channel_id)}`, options)
+    },
+    subscribeMembers(value, options = {}) {
+      const ctx = context(value)
+      return request('/api/channels/members/subscribe', { ...options, method: 'POST', data: ctx })
+    },
     playlist(value) { const ctx = context(value); return request(`/api/playlist/current?guild_id=${encodeURIComponent(ctx.guild_id)}&channel_id=${encodeURIComponent(ctx.channel_id)}`) },
     search(keyword, platform) { if (!['wy', 'qq', 'bili'].includes(platform) || !String(keyword).trim() || String(keyword).length > 128) return Promise.reject(error('请输入有效搜索词和平台', 'BAD_REQUEST'));
       return request(`/api/search?keyword=${encodeURIComponent(String(keyword).trim())}&platform=${platform}`) },
@@ -272,12 +290,17 @@ function createKookClient(wxApi) {
     clearLogs(type = 'app') { return botAdmin(() => ['app', 'debug'].includes(type) ? request('/api/logs/clear', { method: 'POST', data: { type } }) : Promise.reject(error('无效日志类型', 'BAD_REQUEST'))) },
     command(action, value, fields = {}) {
       if (!ACTIONS[action]) return Promise.reject(error('不支持此操作', 'BAD_REQUEST'))
+      if (!client.canControl()) return Promise.reject(error('当前机器人仅有查看权限', 'FORBIDDEN'))
       let ctx
       try { ctx = context(value) } catch (failure) { return Promise.reject(failure) }
       // Context cannot be overridden by caller fields; no write is automatically retried.
-      return request(ACTIONS[action], { method: 'POST', data: { ...fields, ...ctx } })
+      return request(ACTIONS[action], { method: 'POST', data: { ...fields, ...ctx }, timeout: action === 'import' ? 95000 : config.requestTimeoutMs })
     },
-    abortAll() { generation++; client.cancelPlatformQr(); for (const task of active) { try { task.abort?.() } catch {} }; active.clear() },
+    abortAll() {
+      generation++; client.cancelPlatformQr()
+      for (const cancel of active.values()) cancel()
+      active.clear()
+    },
   }
   return client
 }

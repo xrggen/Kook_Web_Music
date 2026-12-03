@@ -10,8 +10,8 @@ function fixture() {
   return { client, pending, complete }
 }
 const bots = [
-  { bot_id: '1001', name: 'A', service_generation: 'service-A', connection_epoch: 'epoch-A' },
-  { bot_id: '1002', name: 'B', service_generation: 'service-B', connection_epoch: 'epoch-B' },
+  { bot_id: '1001', name: 'A', role: 'operator', service_generation: 'service-A', connection_epoch: 'epoch-A' },
+  { bot_id: '1002', name: 'B', role: 'operator', service_generation: 'service-B', connection_epoch: 'epoch-B' },
 ]
 async function discover(f) { const reading = f.client.discoverBots(); f.complete({ success: true, bots }); await reading }
 test('multiple robots require selection and route the same guild/channel to separate robots', async () => {

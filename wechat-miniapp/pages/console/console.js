@@ -5,6 +5,7 @@ const { DATA: MANAGEMENT_DATA, methods: management, safeMessage } = require('../
 const { layout } = require('../../utils/layout')
 const { PLATFORMS, text, validId, duration, playlistRows, searchRows, extractPlaylistId, platformView, libraryRows, coverUrl } = require('../../utils/mobile-model')
 const config = require('../../config')
+const { watchMembers } = require('../../services/member-channel')
 const USERNAME_KEY = 'gen.kook.console.v1.username'
 const PREFERENCES_KEY = 'gen.kook.console.v1.preferences'
 const names = { join: '加入频道', leave: '离开频道', pause: '暂停', resume: '继续播放', skip: '下一首', stop: '停止播放',
@@ -15,11 +16,14 @@ function items(rows, kind) {
     id: text(row.id, 128), name: text(row.name, 160) || text(row.id), initial: (text(row.name) || '?').slice(0, 1).toUpperCase(), icon: coverUrl(row.icon, '') }))]
 }
 Page({
-  data: { ...layout(), ...MANAGEMENT_DATA, uiRevision: 'mobile-port-v3-icons-brand', phase: 'login', username: '', user: null, busy: false, error: '', message: '', passwordInput: '',
+  data: { ...layout(), ...MANAGEMENT_DATA, uiRevision: 'kook-v3-miniapp-20261203', phase: 'login', username: '', user: null, busy: false, error: '', message: '', passwordInput: '',
     themeMode: 'light', resolvedTheme: 'light', compact: false, reducedMotion: false, keyboardOpen: false, keyboardHeight: 0,
     queueCount: 0, userCount: 0, songCount: 0, logCount: 0, guildCount: 1, channelCount: 1, wechatBound: null, authAction: '',
     tab: 'play', sheet: '', platforms: PLATFORMS, guilds: placeholders('服务器'), channels: placeholders('语音频道'), guildIndex: 0, channelIndex: 0,
-    botMode: false, bots: [], botId: '', botName: '选择机器人', botRole: '', botsLoaded: false,
+    botMode: false, bots: [], botCount: 0, botOptions: placeholders('机器人'), botIndex: 0,
+    botId: '', botName: '选择机器人', botRole: '', botRoleLabel: '', botStatusLabel: '', botsLoaded: false,
+    botReady: false, canControl: false, networkOnline: true, playbackDuration: 0,
+    members: [], memberCount: 0, memberState: 'idle', memberError: '',
     hasTarget: false, targetLabel: '选择播放目标', guildName: '选择 KOOK 服务器', channelName: '选择语音频道',
     connected: false, playbackState: 'idle', stateLabel: '尚未选择频道', currentSong: '未播放', currentArtist: '等待添加歌曲', queue: [],
     positionText: '00:00', durationText: '00:00', progressPercent: 0, isPlaying: false,
@@ -28,7 +32,8 @@ Page({
     libraryRows: [], libraryCount: 0, librarySummary: '汇总三个平台的歌单与收藏夹', libraryLoaded: false, serviceUrl: config.apiBaseUrl },
   ...management,
   setView(patch) {
-    const fields = { queue: 'queueCount', users: 'userCount', songs: 'songCount', logs: 'logCount', guilds: 'guildCount', channels: 'channelCount', libraryRows: 'libraryCount' }
+    const fields = { queue: 'queueCount', users: 'userCount', songs: 'songCount', logs: 'logCount',
+      guilds: 'guildCount', channels: 'channelCount', libraryRows: 'libraryCount', bots: 'botCount' }
     const view = { ...patch }
     for (const [field, count] of Object.entries(fields)) if (Array.isArray(view[field])) view[count] = view[field].length
     this.setData(view)
@@ -43,7 +48,24 @@ Page({
     this.applyTheme()
     this.keyboardHandler = event => this.keyboardHeight(event)
     this.themeHandler = () => { if (!this.disposed && this.data.themeMode === 'system') this.applyTheme() }
+    this.networkHandler = event => {
+      if (this.disposed) return
+      this.setView({ networkOnline: event.isConnected !== false })
+      if (event.isConnected === false) {
+        this.clearPoll(); this.stopQr(); this.stopMembers(); this.api.abortAll()
+        if (this.data.sheet === 'members') this.setView({ memberState: 'stale', memberError: '网络已断开，名单暂未更新' })
+        return
+      }
+      if (this.foreground && this.data.phase === 'console') {
+        if (this.data.busy) { this.networkRecoveryPending = true; return }
+        const resumeMembers = this.data.sheet === 'members'
+        Promise.resolve(this.refreshGuilds()).then(() => {
+          if (resumeMembers && this.data.sheet === 'members' && this.context() && this.foreground) this.openMembers()
+        })
+      }
+    }
     wx.onKeyboardHeightChange?.(this.keyboardHandler); wx.onThemeChange?.(this.themeHandler)
+    wx.onNetworkStatusChange?.(this.networkHandler)
   },
   onShow() {
     this.foreground = true; this.epoch++; this.setView({ ...layout(wx), busy: false, authAction: '', keyboardOpen: false, keyboardHeight: 0, botsLoaded: false }); this.clearPoll(); this.applyTheme()
@@ -54,7 +76,7 @@ Page({
       if (same) this.setView({ user }); else this.setUser(user)
       if (!user.must_change_password) {
         await this.loadGuilds({ preserve: same ? preserve : null })
-        if (!this.current(epoch)) return
+        if (!this.current(epoch) || this.data.botMode && !this.data.botId) return
         if (this.data.tab === 'account') await this.readAccount(epoch)
         else if (this.data.tab === 'users') await this.readUsers(epoch)
         else if (this.data.tab === 'status') await this.readRuntime(epoch)
@@ -63,11 +85,12 @@ Page({
     })
   },
   onHide() {
-    this.foreground = false; this.epoch++; this.clearPoll(); this.stopQr(); this.api?.abortAll(); this.passwords = {}; this.accountSecrets = {}
-    this.setView({ passwordInput: '', temporaryPassword: '', temporaryPasswordUser: '', sheet: '', wechatBound: null, authAction: '', keyboardOpen: false, keyboardHeight: 0,
+    this.foreground = false; this.epoch++; this.clearPoll(); this.stopQr(); this.stopMembers(); this.api?.abortAll(); this.passwords = {}; this.accountSecrets = {}
+    this.setView({ passwordInput: '', temporaryPassword: '', temporaryPasswordUser: '', sheet: '', members: [], memberCount: 0,
+      memberState: 'idle', memberError: '', wechatBound: null, authAction: '', keyboardOpen: false, keyboardHeight: 0,
       accountInputNonce: this.data.accountInputNonce + 1 })
   },
-  onUnload() { this.onHide(); this.disposed = true; wx.offKeyboardHeightChange?.(this.keyboardHandler); wx.offThemeChange?.(this.themeHandler) },
+  onUnload() { this.onHide(); this.disposed = true; wx.offKeyboardHeightChange?.(this.keyboardHandler); wx.offThemeChange?.(this.themeHandler); wx.offNetworkStatusChange?.(this.networkHandler) },
   onResize() { this.setView(layout(wx)) },
   current(epoch) { return !this.disposed && this.foreground && epoch === this.epoch },
   delay(callback, milliseconds) { return setTimeout(callback, milliseconds) },
@@ -97,7 +120,8 @@ Page({
   clearPoll() { if (this.pollTimer != null) clearTimeout(this.pollTimer); this.pollTimer = null },
   schedulePoll() {
     this.clearPoll()
-    if (!this.foreground || this.disposed || this.data.phase !== 'console' || !this.context() && !(this.isAdmin() && this.data.tab === 'status')) return
+    if (!this.foreground || this.disposed || !this.data.networkOnline || this.data.phase !== 'console' ||
+        this.data.botMode && !this.data.botId || !this.context() && !(this.isAdmin() && this.data.tab === 'status')) return
     const epoch = this.epoch
     this.pollTimer = setTimeout(async () => {
       this.pollTimer = null
@@ -113,7 +137,15 @@ Page({
     if (this.data.busy || this.disposed || !this.foreground) return
     const epoch = this.epoch; this.clearPoll(); this.setView({ busy: true, error: '', message: '' })
     try { await fn(epoch) } catch (failure) { if (this.current(epoch)) this.handleError(failure) }
-    finally { if (this.current(epoch)) { this.setView({ busy: false }); this.schedulePoll() } }
+    finally {
+      if (this.current(epoch)) {
+        this.setView({ busy: false }); this.schedulePoll()
+        if (this.networkRecoveryPending && this.data.networkOnline) {
+          this.networkRecoveryPending = false
+          this.networkHandler({ isConnected: true })
+        }
+      }
+    }
   },
   confirm(title, content, action) {
     if (this.data.busy || this.confirming || this.disposed) return
@@ -122,22 +154,32 @@ Page({
   },
   handleError(failure) {
     if (!this.foreground || this.disposed || failure?.code === 'CANCELLED') return
-    if (['UNAUTHORIZED', 'INVALID_SESSION'].includes(failure?.code)) { this.clearPoll(); this.resetResources({ phase: 'login', user: null }) }
+    if (['UNAUTHORIZED', 'INVALID_SESSION'].includes(failure?.code)) { this.clearPoll(); this.api.forgetSession(); this.resetResources({ phase: 'login', user: null }) }
+    if (['BOT_CONTEXT_CHANGED', 'BOT_UNBOUND', 'EDGE_OFFLINE', 'FORBIDDEN'].includes(failure?.code) && this.data.botMode) {
+      this.api.abortAll()
+      this.resetResources({ botsLoaded: false, botReady: false, canControl: false })
+    }
     if (failure?.code === 'PASSWORD_REQUIRED') { this.clearPoll(); this.passwords = {}; this.resetResources({ phase: 'password', user: { ...this.data.user, must_change_password: true } }) }
     this.setView({ error: safeMessage(failure?.message || '操作未完成，请刷新状态').slice(0, 220) })
   },
   resetResources(extra = {}) {
-    if ('user' in extra && !extra.user) extra = { ...extra, bots: [], botId: '', botName: '选择机器人', botRole: '', botsLoaded: false, botMode: false }
+    this.stopMembers()
+    if ('user' in extra && !extra.user) extra = { ...extra, bots: [], botOptions: placeholders('机器人'), botIndex: 0,
+      botId: '', botName: '选择机器人', botRole: '', botRoleLabel: '', botStatusLabel: '', botsLoaded: false, botMode: false, botReady: false, canControl: false }
     this.stateSequence = (this.stateSequence || 0) + 1; this.searchSequence = (this.searchSequence || 0) + 1; this.librarySequence = (this.librarySequence || 0) + 1
     this.libraryItems = []; this.libraryLoaded = false; this.clearManagement()
     this.setView({ guilds: placeholders('服务器'), channels: placeholders('语音频道'), guildIndex: 0, channelIndex: 0, tab: 'play', sheet: '', wechatBound: null,
       queue: [], songs: [], connected: false, isPlaying: false, playbackState: 'idle', currentSong: '未播放', currentArtist: '等待添加歌曲', stateLabel: '请选择服务器和频道',
-      repeat: false, singleRepeat: false, platform: 0, keyword: '', playlistId: '', importName: '', searchDone: false, positionText: '00:00', durationText: '00:00', progressPercent: 0,
+      repeat: false, singleRepeat: false, platform: 0, keyword: '', playlistId: '', importName: '', searchDone: false,
+      playbackDuration: 0, positionText: '00:00', durationText: '00:00', progressPercent: 0,
       libraryRows: [], libraryCount: 0, libraryLoaded: false, librarySummary: '汇总三个平台的歌单与收藏夹',
+      members: [], memberCount: 0, memberState: 'idle', memberError: '',
       libraryPlatforms: PLATFORMS.map(row => ({ ...row, connected: false, label: '未读取', accountName: row.fullName })), ...extra })
     this.refreshContext()
   },
-  setUser(user) { this.resetResources({ user, phase: user.must_change_password ? 'password' : 'console', passwordInput: '', botsLoaded: false, bots: [], botId: '', botName: '选择机器人', botRole: '', botMode: false }); this.passwords = {} },
+  setUser(user) { this.resetResources({ user, phase: user.must_change_password ? 'password' : 'console', passwordInput: '',
+    botsLoaded: false, bots: [], botOptions: placeholders('机器人'), botIndex: 0, botId: '', botName: '选择机器人',
+    botRole: '', botRoleLabel: '', botStatusLabel: '', botMode: false, botReady: false, canControl: false }); this.passwords = {} },
   setUsername(event) { this.setView({ username: String(event.detail.value || '').slice(0, 128) }) },
   setPassword(event) { const name = event.currentTarget.dataset.field; if (['login', 'current', 'next', 'confirm'].includes(name)) this.passwords[name] = String(event.detail.value || '').slice(0, 512) },
   login() {
@@ -213,16 +255,31 @@ Page({
     this.setView({ hasTarget: target, guildName: guild?.id ? guild.name : '选择 KOOK 服务器', channelName: channel?.id ? channel.name : '选择语音频道',
       targetLabel: target ? `${guild.name} · ${channel.name}` : '选择播放目标' })
   },
-  clearPlayback() { this.setView({ queue: [], connected: false, isPlaying: false, playbackState: 'idle', currentSong: '未播放', currentArtist: '等待添加歌曲',
-    positionText: '00:00', durationText: '00:00', progressPercent: 0, repeat: false, singleRepeat: false }) },
+  clearPlayback() { this.stopMembers(); this.setView({ queue: [], connected: false, isPlaying: false, playbackState: 'idle', currentSong: '未播放', currentArtist: '等待添加歌曲',
+    playbackDuration: 0, positionText: '00:00', durationText: '00:00', progressPercent: 0, repeat: false, singleRepeat: false }) },
   async loadGuilds({ preserve = null } = {}) {
     if (!this.data.botsLoaded && typeof this.api.discoverBots === 'function') {
       const epoch = this.epoch, result = await this.api.discoverBots()
       if (!this.current(epoch)) return
-      const bots = result.bots.map(row => ({ id: row.bot_id, name: text(row.name || row.bot_id, 160), online: row.connected && row.service_ready, role: row.role || '' }))
+      const bots = result.bots.map(row => ({ id: row.bot_id, name: text(row.name || row.bot_id, 160),
+        online: row.connected === true && row.service_ready === true, role: row.role || '',
+        serviceGeneration: row.service_generation || '', connectionEpoch: row.connection_epoch || '' }))
       const selected = bots.find(row => row.id === result.selected)
-      if (preserve?.bot_id && preserve.bot_id !== result.selected) { preserve = null; this.resetResources() }
-      this.setView({ botsLoaded: true, botMode: result.enabled, bots, botId: result.selected, botName: selected?.name || '选择机器人', botRole: selected?.role || '' })
+      const previous = this.data.bots.find(row => row.id === this.data.botId)
+      if (this.data.botId && (!selected || selected.id !== this.data.botId || previous?.role !== selected.role ||
+          previous?.serviceGeneration !== selected.serviceGeneration || previous?.connectionEpoch !== selected.connectionEpoch)) {
+        preserve = null
+        this.api.abortAll()
+        this.resetResources()
+      }
+      const botOptions = [...placeholders('机器人'), ...bots]
+      this.setView({ botsLoaded: true, botMode: result.enabled, bots, botOptions,
+        botIndex: selected ? botOptions.findIndex(row => row.id === selected.id) : 0,
+        botId: result.selected, botName: selected?.name || '选择机器人', botRole: selected?.role || '',
+        botRoleLabel: ({ viewer: '仅查看', operator: '操作员', manager: '管理员' })[selected?.role] || '',
+        botStatusLabel: selected ? selected.online ? '在线' : '离线或尚未就绪' : bots.length ? '请选择控制目标' : '暂无获准机器人',
+        botReady: !result.enabled || Boolean(selected?.online),
+        canControl: !result.enabled || Boolean(selected?.online && ['operator', 'manager'].includes(selected.role)) })
     }
     if (this.data.botMode && !this.data.botId) { this.setView({ stateLabel: this.data.bots.length ? '请先选择机器人' : '暂无获准机器人，请联系管理员' }); return }
     this.stateSequence = (this.stateSequence || 0) + 1
@@ -238,14 +295,19 @@ Page({
       this.setView({ channels, channelIndex }); this.refreshContext(); if (channelIndex) await this.readState()
     }
   },
-  refreshGuilds() { this.setView({ botsLoaded: false }); return this.run(() => this.loadGuilds({ preserve: this.context() })) },
+  refreshGuilds() {
+    if (this.data.busy) return
+    this.setView({ botsLoaded: false })
+    return this.run(() => this.loadGuilds({ preserve: this.context() }))
+  },
   chooseBot(event) {
     if (this.data.busy) return
-    const id = event.detail?.value != null ? this.data.bots[Number(event.detail.value)]?.id : event.currentTarget?.dataset?.id
+    const id = event.detail?.value != null ? this.data.botOptions[Number(event.detail.value)]?.id : event.currentTarget?.dataset?.id
     const bot = this.data.bots.find(row => row.id === id)
     if (!bot || bot.id === this.data.botId) { this.setView({ sheet: '' }); return }
     this.epoch++; this.clearPoll(); this.api.selectBot(bot.id)
-    this.resetResources({ botId: bot.id, botName: bot.name, botRole: bot.role, busy: false, error: '', message: '' })
+    this.resetResources({ botId: bot.id, botName: bot.name, botRole: bot.role,
+      botsLoaded: false, botReady: false, canControl: false, busy: false, error: '', message: '' })
     return this.run(() => this.loadGuilds())
   },
   contextIconError(event) {
@@ -285,10 +347,14 @@ Page({
       currentSong: current?.name || '未播放', currentArtist: current?.artist || '等待添加歌曲', queue: rows.filter(row => !row.playing).map((row, index) => ({ ...row, number: String(index + 1).padStart(2, '0') })),
       repeat: playlist.playback_modes?.playlist_repeat === true, singleRepeat: playlist.playback_modes?.single_repeat === true,
       positionText: duration(current?.position), durationText: duration(current?.duration),
+      playbackDuration: Number(current?.duration) || 0,
       progressPercent: current?.duration > 0 ? Math.min(100, current.position / current.duration * 100) : 0 })
   },
   refreshState() { return this.run(() => this.readState()) },
   command(action, fields = {}) {
+    if (this.data.botMode && !this.data.canControl) {
+      this.setView({ error: this.data.botRole === 'viewer' ? '当前机器人仅有查看权限' : '机器人尚未就绪，请刷新机器人状态' }); return
+    }
     const ctx = this.context()
     if (!ctx) { this.setView({ error: '请先选择服务器和语音频道' }); return }
     return this.run(async epoch => {
@@ -305,6 +371,11 @@ Page({
     else return this.command(action)
   },
   togglePlayback() { return this.command(this.data.playbackState === 'paused' ? 'resume' : this.data.isPlaying ? 'pause' : 'resume') },
+  seekPlayback(event) {
+    const percent = Number(event.detail.value)
+    if (this.data.busy || !Number.isFinite(percent) || percent < 0 || percent > 100 || !(this.data.playbackDuration > 0)) return
+    return this.command('seek', { position: Math.floor(this.data.playbackDuration * percent / 100) })
+  },
   queueAction(event) {
     const action = event.currentTarget.dataset.action, row = this.data.queue[Number(event.currentTarget.dataset.row)]
     if (!['remove', 'promote'].includes(action) || !row || row.queueIndex == null || this.data.busy) return
@@ -318,6 +389,9 @@ Page({
     const requested = event.currentTarget.dataset.tab, tab = ['control', 'search'].includes(requested) ? 'play' : requested
     if (this.data.phase !== 'console' || this.data.busy) return
     if (tab === 'more') { this.openSheet({ currentTarget: { dataset: { sheet: 'more' } } }); return }
+    if (this.data.botMode && !this.data.botId && ['library', 'account', 'status'].includes(tab)) {
+      this.setView({ error: '请先选择机器人' }); return
+    }
     if (tab === 'users' && this.data.user?.role !== 'admin') { this.setView({ error: '用户管理仅 Cloud 管理员可用' }); return }
     if (!['play', 'library', 'account', 'status', 'users', 'settings', 'help'].includes(tab) || ['account', 'status', 'users', 'settings'].includes(tab) && !this.requireAdmin()) return
     this.stopQr(); this.accountSecrets = {}; this.dismissTemporary(); this.setView({ tab, sheet: '', error: '', message: '', keyboardOpen: false, keyboardHeight: 0 }); this.schedulePoll()
@@ -330,11 +404,42 @@ Page({
     const sheet = event.currentTarget.dataset.sheet
     if (!['guilds', 'channels', 'queue', 'player', 'import', 'more'].includes(sheet) || this.data.phase !== 'console') return
     if (['queue', 'player', 'import'].includes(sheet) && !this.context()) { this.setView({ error: '请先选择服务器和语音频道' }); return }
+    this.stopMembers()
     this.setView({ sheet, keyboardOpen: false, keyboardHeight: 0 })
+  },
+  stopMembers() { this.memberGeneration = (this.memberGeneration || 0) + 1; this.memberStop?.(); this.memberStop = null },
+  openMembers() {
+    if (this.data.busy || !this.context() || this.data.phase !== 'console') return
+    this.stopMembers()
+    this.setView({ sheet: 'members', members: [], memberCount: 0, memberState: 'connecting', memberError: '' })
+    const target = this.context(), current = this.memberGeneration
+    this.memberStop = watchMembers(this.api, wx, target, patch => {
+      if (this.disposed || !this.foreground || current !== this.memberGeneration || this.data.sheet !== 'members') return
+      if (patch.memberBot) {
+        const bot = patch.memberBot
+        this.clearManagement()
+        this.libraryItems = []; this.libraryLoaded = false
+        this.setView({ queue: [], songs: [], searchDone: false, currentSong: '未播放', currentArtist: '等待添加歌曲',
+          connected: false, isPlaying: false, playbackDuration: 0, progressPercent: 0, positionText: '00:00', durationText: '00:00',
+          repeat: false, singleRepeat: false, libraryRows: [], libraryLoaded: false,
+          botReady: bot.connected === true && bot.service_ready === true,
+          canControl: bot.connected === true && bot.service_ready === true && ['operator', 'manager'].includes(bot.role),
+          botRole: bot.role, botRoleLabel: ({ viewer: '仅查看', operator: '操作员', manager: '管理员' })[bot.role] || '' })
+        patch = { ...patch }; delete patch.memberBot
+      }
+      if (patch.members) {
+        const members = patch.members.filter(row => validId(String(row?.id || ''))).slice(0, 500)
+          .map(row => ({ id: String(row.id), name: text(row.name, 128) || String(row.id), avatar: coverUrl(row.avatar, ''), bot: row.bot === true }))
+        patch = { ...patch, members, memberCount: members.length }
+      }
+      this.setView(patch)
+    })
   },
   closeSheet() {
     if (this.data.sheet === 'wechat' && this.data.busy && this.data.authAction === 'binding') return
-    this.setView({ sheet: '', wechatBound: null, keyboardOpen: false, keyboardHeight: 0 }); wx.hideKeyboard?.()
+    this.stopMembers()
+    this.setView({ sheet: '', members: [], memberCount: 0, memberState: 'idle', memberError: '',
+      wechatBound: null, keyboardOpen: false, keyboardHeight: 0 }); wx.hideKeyboard?.()
   },
   stopTouch() {},
   sheetTouchStart(event) { this.sheetTouch = event.touches?.[0] ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null },
@@ -347,7 +452,8 @@ Page({
   },
   setKeyword(event) { this.setView({ keyword: String(event.detail.value || '').slice(0, 128) }) },
   setPlaylist(event) { this.setView({ playlistId: String(event.detail.value || '').slice(0, 1024), importName: '' }) },
-  search() {
+  search(event) {
+    if (typeof event?.detail?.value === 'string') this.setKeyword(event)
     const platform = PLATFORMS[this.data.platform].id, keyword = this.data.keyword.trim(), sequence = this.searchSequence = (this.searchSequence || 0) + 1
     if (!keyword) { this.setView({ error: '请输入歌曲、歌手或 BV 号' }); return }
     return this.run(async epoch => {
@@ -363,6 +469,7 @@ Page({
     return this.command('import', { playlist_id: id, platform })
   },
   async readLibrary(epoch) {
+    if (this.data.botMode && !this.data.botId) return
     const sequence = this.librarySequence = (this.librarySequence || 0) + 1
     const results = await Promise.allSettled(PLATFORMS.map(async meta => {
       const status = await this.api.platformStatus(meta.id), account = platformView(meta.id, status)

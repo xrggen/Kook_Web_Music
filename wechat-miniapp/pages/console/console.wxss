@@ -1,4 +1,16 @@
 /* Native port of app.css/theme.css/mobile.css/mobile-polish.css. Default palette is light. */
+.bot-panel { padding: 12px; margin-bottom: 12px; }
+.bot-picker-row, .bot-picker-control, .member-row, .bot-context-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bot-picker { flex: 1; min-width: 0; }
+.bot-picker-control { min-height: 48px; }
+.bot-context-meta { margin-top: 4px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+.bot-empty { padding: 16px; margin-bottom: 12px; }
+.music-shell .member-entry { margin: 8px 0 12px; min-height: 44px; }
+.member-panel { padding-bottom: 16px; }
+.member-row { min-height: 58px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.member-avatar { width: 38px; height: 38px; flex: 0 0 38px; border-radius: 10px; }
+.member-placeholder { display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
+.seek-control { margin: 16px 0; }
 .music-shell { --bg: #f4f6fa; --bg-soft: #edf1f6; --surface: #fff; --surface-2: #f8fafc; --border: #dce2ea; --border-strong: #c9d1dc; --text: #20242c; --text-2: #596273; --muted: #7a8493; --accent: #6758e7; --accent-2: #7566ee; --accent-soft: rgba(103,88,231,.10); --success: #229a66; --danger: #c94c5b; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; overflow: hidden; color: var(--text); background: var(--bg); }
 .music-shell.theme-dark { --bg: #0d0f12; --bg-soft: #111419; --surface: #15191f; --surface-2: #191e25; --border: #272d37; --border-strong: #343c49; --text: #f5f7fb; --text-2: #b6bdc9; --muted: #7f8794; --accent: #7467f4; --accent-2: #8a7dff; --accent-soft: rgba(116,103,244,.14); --success: #43d58a; --danger: #e46170; }
 .music-shell view, .music-shell button, .music-shell input, .music-shell textarea, .music-shell scroll-view { box-sizing: border-box; }

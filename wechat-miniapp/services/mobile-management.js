@@ -33,6 +33,8 @@ function userRows(rows) {
 }
 const methods = {
   isAdmin() { return this.data.phase === 'console' && Boolean(this.data.user) && (this.data.user.role === 'admin' || this.data.botRole === 'manager') && !this.data.user.must_change_password },
+  isCloudAdmin() { return this.data.phase === 'console' && this.data.user?.role === 'admin' && !this.data.user.must_change_password },
+  requireCloudAdmin() { if (this.isCloudAdmin()) return true; this.setView({ error: '用户管理仅 Cloud 管理员可用' }); return false },
   requireAdmin() { if (this.isAdmin()) return true; this.setView({ error: '此页面仅管理员可用' }); return false },
   clearManagement() {
     this.stopQr(); this.accountSecrets = {}; this.adminSequence = (this.adminSequence || 0) + 1
@@ -137,13 +139,13 @@ const methods = {
     if (['logout', 'cookie'].includes(action)) this.confirm(action === 'logout' ? '退出音乐账号' : '更新音乐账号', `确认${action === 'logout' ? '退出' : '更新'} ${PLATFORMS[this.data.accountPlatform].name} 的服务端登录状态？`, operation)
     else return operation()
   },
-  async readUsers(epoch) { const body = await this.api.users(); if (this.current(epoch) && this.isAdmin()) this.setView({ users: userRows(body.users) }) },
-  refreshUsers() { if (this.requireAdmin()) return this.run(epoch => this.readUsers(epoch)) },
+  async readUsers(epoch) { if (!this.isCloudAdmin()) return; const body = await this.api.users(); if (this.current(epoch) && this.isCloudAdmin()) this.setView({ users: userRows(body.users) }) },
+  refreshUsers() { if (this.requireCloudAdmin()) return this.run(epoch => this.readUsers(epoch)) },
   setCreateField(event) { if (!this.isAdmin()) return; const field = event.currentTarget.dataset.field;
     if (['createUsername', 'createScopes'].includes(field)) this.setView({ [field]: text(event.detail.value, field === 'createUsername' ? 32 : 4096) }) },
   chooseCreateRole(event) { const role = Number(event.detail.value); if (this.isAdmin() && [0, 1].includes(role)) this.setView({ createRole: role }) },
   editUser(event) {
-    if (!this.isAdmin() || this.data.busy) return
+    if (!this.isCloudAdmin() || this.data.busy) return
     const id = Number(event.currentTarget.dataset.id), field = event.currentTarget.dataset.field
     const users = this.data.users.map(row => {
       if (row.id !== id) return row
@@ -156,7 +158,7 @@ const methods = {
   },
   dismissTemporary() { this.setView({ temporaryPassword: '', temporaryPasswordUser: '' }) },
   createUser() {
-    if (!this.requireAdmin()) return
+    if (!this.requireCloudAdmin()) return
     const data = { username: this.data.createUsername.trim(), role: this.data.createRole === 1 ? 'admin' : 'user', scopes: this.data.createScopes.trim() }
     if (!data.username || data.role === 'user' && !data.scopes) { this.setView({ error: '请填写用户名及普通用户的播放范围' }); return }
     return this.run(async epoch => {
@@ -166,7 +168,7 @@ const methods = {
     })
   },
   userAction(event) {
-    if (!this.requireAdmin() || this.data.busy) return
+    if (!this.requireCloudAdmin() || this.data.busy) return
     const row = this.data.users.find(item => item.id === Number(event.currentTarget.dataset.id)), action = event.currentTarget.dataset.action
     if (!row || !['save', 'reset', 'remove'].includes(action)) return
     const payload = { role: row.role, enabled: row.enabled, scopes: row.scopes }
