@@ -32,7 +32,7 @@ function page(loader) {
     }
     const document={body:new Element('body'),hidden:false,createElement:tag=>new Element(tag),querySelectorAll:()=>[],addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
     const select=new Element('select');select.id='channel';select.geometry={left:80,right:330,top:80,bottom:122,width:250,height:42};
-    for(const [value,name] of [['','请选择语音频道'],['a','Channel A'],['b','Channel B']]){const option=new Element('option');option.value=value;option.textContent=name;select.append(option);}
+    for(const [value,name] of [['','请选择语音频道'],['a','Channel A'],['b','Channel B']]){const option=new Element('option');option.value=value;option.textContent=name;if(value)option.dataset.channelName=name;select.append(option);}
     select.value='a';select.addEventListener('change',()=>changes++);
     const window={innerWidth:900,innerHeight:700,addEventListener:(type,fn)=>(listeners[type]||=[]).push(fn)};
     const sandbox={window,document,AbortController,Event:class {constructor(type){this.type=type;}},MutationObserver:class {constructor(fn){this.fn=fn;}observe(){}},
@@ -41,6 +41,7 @@ function page(loader) {
     let context={guild:'g',bot:'robot',generation:'one'};
     const picker=new window.KookChannelPicker(select,{getContext:()=>context,fetchMembers:async(id,ctx,signal)=>{calls.push({id,ctx,signal});return loader?loader(id,ctx):{success:true,guild_id:ctx.guild,channel_id:id,members:[{id:'u',name:'User '+id,bot:false}]};}});
     return {picker,select,calls,document,window,timers,changes:()=>changes,setContext:value=>{context=value;},
+        emit(type,target){for(const fn of listeners[type]||[])fn({target});},
         async tick(ms){now+=ms;const ready=[...timers].filter(([,timer])=>timer.at<=now);for(const [id,timer]of ready){timers.delete(id);timer.fn();}for(let i=0;i<8;i++)await Promise.resolve();},
         async settle(){for(let i=0;i<8;i++)await Promise.resolve();}};
 }
@@ -91,6 +92,51 @@ test('background refresh retains the same member DOM and stops after closing',as
     const list=p.picker.preview.querySelector('.channel-members-list');list.scrollTop=12;
     await p.tick(4000);assert.equal(p.calls.length,2);assert.equal(p.picker.preview.querySelector('.channel-members-list'),list);assert.equal(list.scrollTop,12);
     p.picker.close();await p.tick(5000);assert.equal(p.calls.length,2);
+});
+
+test('periodic option status rewrites preserve the open menu, scroll and pending preview',async()=>{
+    let reply;const p=page(()=>new Promise(resolve=>{reply=resolve;}));
+    p.picker.open();p.picker.activate(0);await p.tick(250);
+    const row=p.picker.rows[0].row,signal=p.calls[0].signal;p.picker.menu.scrollTop=36;
+    for(let cycle=0;cycle<3;cycle++){
+        await p.tick(5000);
+        p.select.options[1].textContent='正在播放 · Channel A';p.picker.observer.fn();
+        assert.equal(p.picker.opened,true);assert.equal(p.picker.rows[0].row,row);
+        assert.equal(p.picker.active,0);assert.equal(p.picker.menu.scrollTop,36);
+        assert.equal(signal.aborted,false);assert.equal(p.select.value,'a');assert.equal(p.changes(),0);
+    }
+    assert.equal(p.picker.trigger.textContent,'正在播放 · Channel A');
+    assert.equal(row.children[0].textContent,'正在播放 · Channel A');
+    reply({success:true,guild_id:'g',channel_id:'a',members:[{name:'Still current'}]});await p.settle();
+    assert.equal(p.picker.preview.hidden,false);assert.match(p.picker.preview.textContent,/Still current/);
+});
+
+test('channel renames update visible labels without replacing member rows or resetting hover',async()=>{
+    const p=page();p.picker.open();p.picker.activate(0);await p.tick(250);
+    const list=p.picker.preview.querySelector('.channel-members-list'),row=p.picker.rows[0].row;
+    p.select.options[1].textContent='Renamed';p.select.options[1].dataset.channelName='Renamed';p.picker.observer.fn();
+    assert.equal(p.picker.opened,true);assert.equal(p.picker.rows[0].row,row);
+    assert.equal(p.picker.preview.querySelector('.channel-members-list'),list);
+    assert.match(p.picker.preview.textContent,/Renamed/);assert.equal(p.calls.length,1);
+    assert.equal(row.children[1].getAttribute('aria-label'),'查看 Renamed 的成员');
+});
+
+test('changed targets and channel topology still invalidate the open menu and preview',async()=>{
+    for(const change of [p=>{p.select.value='b';},p=>{p.select.disabled=true;},
+        p=>{p.select.children.splice(1,1);},p=>{p.select.children.reverse();},
+        p=>p.setContext({guild:'new',bot:'other',generation:'two'})]){
+        const p=page();p.picker.open();p.picker.activate(0);await p.tick(250);change(p);p.picker.observer.fn();
+        assert.equal(p.picker.opened,false);assert.equal(p.picker.preview.hidden,true);assert.equal(p.changes(),0);
+    }
+});
+
+test('unrelated pane scrolling preserves menus; moving the selector closes stale positioned popups',async()=>{
+    const p=page();p.picker.open();p.picker.activate(0);await p.tick(250);
+    p.emit('scroll',p.document.createElement('aside'));
+    assert.equal(p.picker.opened,true);assert.equal(p.picker.preview.hidden,false);
+    p.picker.trigger.geometry={left:80,right:330,top:30,bottom:72,width:250,height:42};
+    p.emit('scroll',p.document);
+    assert.equal(p.picker.opened,false);assert.equal(p.picker.preview.hidden,true);
 });
 
 test('keyboard selection and touch info preview preserve explicit selection',async()=>{

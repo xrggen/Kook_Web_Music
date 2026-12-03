@@ -31,18 +31,22 @@
             this.menu.addEventListener('keydown', event => this.key(event));
             select.addEventListener('change', () => this.sync());
             this.observer = new MutationObserver(() => this.sync());
-            this.observer.observe(select, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled']});
+            this.observer.observe(select, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'value', 'data-channel-name']});
             this.preview.addEventListener('pointerenter', () => clearTimeout(this.hideTimer));
             this.preview.addEventListener('pointerleave', () => this.scheduleHide());
             this.outside = event => {
                 if (![this.trigger, this.menu, this.preview].some(el => el.contains(event.target))) this.close();
             };
             this.scrolled = event => {
+                if (!this.opened) return;
                 if (this.preview.contains(event.target)) return;
                 if (this.menu.contains(event.target)) {
                     this.hidePreview();
                     if (this.keyboardNavigation && this.active >= 0) this.hoverTimer = setTimeout(() => this.showPreview(this.active), 250);
-                } else this.close();
+                } else {
+                    const rect = this.trigger.getBoundingClientRect();
+                    if (['left', 'right', 'top', 'bottom'].some(edge => Math.abs(rect[edge]-this.anchorRect[edge]) > 1)) this.close();
+                }
             };
             document.addEventListener('pointerdown', this.outside);
             document.addEventListener('scroll', this.scrolled, true);
@@ -58,20 +62,41 @@
         }
         context() { return this.getContext() || {}; }
         contextKey() { return JSON.stringify(this.context()); }
+        availableOptions() { return Array.from(this.select.options).filter(option => option.value && !option.disabled); }
         sync() {
-            this.close(); this.trigger.disabled = this.select.disabled;
+            this.trigger.disabled = this.select.disabled;
             const selected = Array.from(this.select.options).find(option => option.value === this.select.value);
-            this.trigger.textContent = selected?.textContent || '选择语音频道';
+            const label = selected?.textContent || '选择语音频道';
+            if (this.trigger.textContent !== label) this.trigger.textContent = label;
+            if (!this.opened) return;
+            const options = this.availableOptions();
+            if (this.select.disabled || this.openContext !== this.contextKey() || this.openValue !== this.select.value ||
+                    options.length !== this.rows.length || options.some((option, index) => option.value !== this.rows[index].id)) {
+                this.close(); return;
+            }
+            // Playback polls may rewrite option text. Update labels in place so
+            // hovering, keyboard position, member reads and scrolling survive.
+            options.forEach((option, index) => {
+                const item = this.rows[index];
+                if (item.label.textContent !== option.textContent) item.label.textContent = option.textContent;
+                item.info.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
+                item.name = option.dataset.channelName || option.textContent;
+                if (index === this.active && !this.preview.hidden) {
+                    const heading = this.preview.querySelector('.channel-members-heading');
+                    if (heading && heading.textContent !== item.name) heading.textContent = item.name;
+                }
+            });
         }
         open() {
             if (this.trigger.disabled) return;
-            this.opened = true; this.openContext = this.contextKey(); this.menu.replaceChildren(); this.rows = [];
-            const options = Array.from(this.select.options).filter(option => option.value && !option.disabled);
+            this.opened = true; this.openContext = this.contextKey(); this.openValue = this.select.value;
+            this.menu.replaceChildren(); this.rows = [];
+            const options = this.availableOptions();
             for (const [index, option] of options.entries()) {
                 const row = this.el('div', 'channel-picker-option'); row.id = this.uid + '-option-' + index;
                 row.tabIndex = -1; row.setAttribute('role', 'option');
                 row.setAttribute('aria-selected', String(option.value === this.select.value));
-                row.append(this.el('span', 'channel-picker-name', option.textContent));
+                const label = this.el('span', 'channel-picker-name', option.textContent); row.append(label);
                 const info = this.el('button', 'channel-picker-info', 'ⓘ'); info.type = 'button';
                 info.tabIndex = -1; info.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
                 info.addEventListener('click', event => {
@@ -82,12 +107,13 @@
                 row.addEventListener('pointerleave', () => this.scheduleHide());
                 row.addEventListener('focus', () => this.activate(index));
                 row.addEventListener('click', () => this.choose(index));
-                this.rows.push({row, id: option.value, name: option.dataset.channelName || option.textContent});
+                this.rows.push({row, label, info, id: option.value, name: option.dataset.channelName || option.textContent});
                 this.menu.append(row);
             }
             if (!options.length) this.menu.append(this.el('div', 'channel-members-message', '没有可用的语音频道'));
             this.menu.hidden = false; this.trigger.setAttribute('aria-expanded', 'true');
             const rect = this.trigger.getBoundingClientRect();
+            this.anchorRect = rect;
             this.menu.style.width = Math.min(Math.max(rect.width, 240), window.innerWidth - 16) + 'px';
             this.menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth-this.menu.offsetWidth-8)) + 'px';
             const below = window.innerHeight-rect.bottom-12;

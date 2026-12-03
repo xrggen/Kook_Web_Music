@@ -8,7 +8,9 @@ const path = require('node:path')
 function dashboard() {
   const elements = new Map(), calls = [], errors = [], server = {respond: null}
   class Element {
-    constructor() { this.children = []; this.dataset = {}; this.style = {}; this.textContent = ''; this.classList = {toggle() {}} }
+    constructor() { this.children = []; this.dataset = {}; this.style = {}; this._text = ''; this.textWrites = 0; this.classList = {toggle() {}} }
+    get textContent() { return this._text }
+    set textContent(value) { this._text = value; this.textWrites++ }
     get options() { return this.children }
     append(...children) { this.children.push(...children) }
     appendChild(child) { this.append(child) }
@@ -72,4 +74,16 @@ test('an incomplete target clears the player without issuing an invalid request'
   await page.context.loadPlaylist('channel-a')
   assert.deepEqual(page.calls, [])
   assert.equal(page.element('current-song').textContent, '未播放')
+})
+
+test('unchanged playback polls do not rewrite channel option labels, while changed activity remains visible',async()=>{
+  const page=dashboard(), option=page.element('voice-channel-select').options[0]
+  await page.context.loadPlaylist('channel-a')
+  const writes=option.textWrites
+  await page.context.loadPlaylist('channel-a'); await page.context.loadPlaylist('channel-a')
+  assert.equal(option.textWrites,writes)
+  page.server.respond=target=>target.pathname==='/api/channels/active'
+    ? new Response(JSON.stringify({success:true,active:{'channel-a':'paused'}})) : null
+  await page.context.loadPlaylist('channel-a')
+  assert.equal(option.textContent,'已连接 · Voice');assert.equal(option.textWrites,writes+1)
 })

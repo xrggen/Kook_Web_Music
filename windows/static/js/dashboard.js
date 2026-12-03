@@ -397,7 +397,8 @@ function updateChannelActivity(active) {
         if (!channel) continue;
         option.dataset.active = String(channel.active);
         option.dataset.playing = String(channel.playing);
-        option.textContent = (channel.active ? `${channel.playing ? '正在播放' : '已连接'} · ` : '') + (channel.name || '未命名语音频道');
+        const label = (channel.active ? `${channel.playing ? '正在播放' : '已连接'} · ` : '') + (channel.name || '未命名语音频道');
+        if (option.textContent !== label) option.textContent = label;
     }
     updateTargetUI();
 }
