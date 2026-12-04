@@ -1,6 +1,6 @@
 # KOOK Web Music
 
-KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK 语音频道播放网易云音乐、QQ 音乐和 Bilibili 音频。你可以从浏览器搜索、导入歌单和管理队列，也可以在 KOOK 频道使用机器人指令。仓库还提供可集成到微信小程序的原生控制页。
+KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK 语音频道播放网易云音乐、QQ 音乐和 Bilibili 音频，V3 Windows 客户端也支持直接在本机音频设备播放。你可以搜索音乐、导入歌单和管理队列，也可以在 KOOK 频道使用机器人指令。仓库还提供可集成到微信小程序的原生控制页。
 
 ## 怎么跑起来
 
@@ -12,13 +12,19 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 | 公网控制，家里或局域网的机器负责播放 | 云服务器运行 `cloud/run.py`，播放机运行 `edge/run.py` | [Cloud / Edge 部署](docs/cloud-edge-deployment.md) |
 | 从微信小程序控制机器人 | 把 `wechat-miniapp/` 装配到宿主小程序，连接 Cloud HTTPS | [小程序集成](wechat-miniapp/README.md) |
 
-### 第一次启动
+### V3 Windows 客户端
+
+解压绿色版并双击 `KookMusicV3.exe`，无需登录。在右侧“播放方式”选择“本机播放”，即可搜索三平台音乐、添加到本机队列并选择音频设备，无需配置机器人。暂停、进度跳转、音量和循环均可在界面控制，详见 [本机播放](docs/local-playback.md)。
+
+需要向 KOOK 播放时，在“应用设置”填写 Bot Token 与白名单，保存并重启播放服务，再选择“KOOK 频道”、服务器和语音频道。本机与频道队列独立，切换视图不停止另一端播放；Cloud 在应用设置中通过地址与一次性配对码连接。完整依赖和使用步骤见 [绿色版测试说明](docs/portable-testing.md)。
+
+### 源码模式第一次启动
 
 下载仓库，或在 Git 终端运行 `git clone https://github.com/xrggen/Kook_Web_Music.git` 并进入 `Kook_Web_Music`。
 
 1. 在 KOOK 创建机器人并邀请到目标服务器，给它进入目标语音频道和播放所需的权限。
 2. 按平台指南准备 Python 3.10+、系统 Node.js 20+、npm 和 FFmpeg。网易云和 QQ 各用一个全局安装的 Node API，Bilibili 由 Python 适配器访问。
-3. 传统单机与 Cloud 部署从对应平台的 `.env.example` 建立本地 `.env`。V3 Windows Edge 可先启动后登录本地控制台，在“设置 → 机器人与媒体配置”填写 `BOT_TOKEN` 和指令白名单；保存后重启 Edge 生效。按表格选择入口启动。
+3. 传统单机与 Cloud 部署从对应平台的 `.env.example` 建立本地 `.env`，填写 `BOT_TOKEN` 和指令白名单，按表格选择入口启动。
 4. 在播放机访问 [本地控制台](http://127.0.0.1:18473/)。用首次启动生成的管理员凭据登录并改密。选择服务器和语音频道，搜索一首歌加入队列。
 5. 远程模式还需在 Cloud 的 `/healthz` 确认 `edge_connected: true`。**同一播放机只启动一个运行入口。** Edge 也提供本地控制台和 Bot。
 
