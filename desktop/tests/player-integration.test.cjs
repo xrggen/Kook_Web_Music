@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const PlaybackClock = require('../ui/playback-clock.js');
 const model = require('../../wechat-miniapp/utils/mobile-model.js');
 
-async function renderer({serviceOffline = false, updateFailure = false} = {}) {
+async function renderer({serviceOffline = false, updateFailure = false, noBot = false} = {}) {
   let time = 0, sequence = 0, anchor = 10, anchorTime = 0, running = true, seeks = 0;
   const elements = new Map(), frames = new Map(), intervals = [], windowEvents = {};
   const position = () => anchor + (running ? (time - anchorTime) / 1000 : 0);
@@ -27,7 +27,7 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
   }
   const element = id => { if (!elements.has(id)) elements.set(id, new Element()); return elements.get(id); };
   const settingsNav = new Element(); settingsNav.dataset.page = 'settings';
-  const updateCalls = []; let betaOptIn = false;
+  const updateCalls = [], calls = []; let betaOptIn = false, localRunning = true, volume = 50, muted = false, delayRemote = null;
   const bridge = {
     preferences: async () => ({theme: 'light'}),
     updates: async (action, payload) => {
@@ -41,14 +41,22 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
       }};
     },
     request: async (action, payload) => {
+      calls.push({action,payload});
       if (serviceOffline) return {ok: false, code: 'SERVICE_UNAVAILABLE', error: 'QA service offline'};
       let data = {};
-      if (action === 'runtime.identity') data = {verified: true, bot_id: 'qa-bot'};
-      if (action === 'guild.list') data = {guilds: [{id: 'qa-guild', name: 'QA'}]};
+      if (action === 'runtime.identity') data = {verified: !noBot, bot_id: noBot?'':'qa-bot'};
+      if (action === 'guild.list') data = {guilds: noBot?[]:[{id: 'qa-guild', name: 'QA'}]};
       if (action === 'channel.list') data = {channels: [{id: 'qa-channel', name: 'Audio'}]};
       if (action === 'channel.active') data = {active: {'qa-channel': running ? 'playing' : 'paused'}};
       if (action === 'cloud.status') data = {edge: {state: 'disabled'}};
-      if (action === 'playlist.current') data = {playlist: [{name: 'Song A', artist: 'QA', playing: true, duration: 180, position: Math.floor(position())}]};
+      if (action === 'playlist.current') { if(delayRemote)await delayRemote;data = {playlist: [{name: 'Song A', artist: 'QA', playing: true, duration: 180, position: Math.floor(position())}]}; }
+      if (action === 'local.audio.devices') data = {devices:[{id:-1,name:'Default audio'}]};
+      if (action === 'local.playlist.current') data = {playlist:[{id:'local-song',name:'Local song',artist:'Local artist',playing:true,duration:180,position:20}],status:localRunning?'playing':'paused',volume,muted,device:-1};
+      if (action === 'local.playback.pause') localRunning=false;
+      if (action === 'local.playback.resume') localRunning=true;
+      if (action === 'local.audio.volume') volume=payload.json.volume;
+      if (action === 'local.audio.mute') muted=payload.json.muted;
+      if (action === 'music.search') data={songs:[{id:'123',name:'Search song'}]};
       if (action === 'playback.pause') { anchor = position(); anchorTime = time; running = false; }
       if (action === 'playback.resume') { anchorTime = time; running = true; }
       if (action === 'playback.seek') { anchor = payload.json.position; anchorTime = time; seeks++; }
@@ -77,7 +85,8 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
   element('channel').value = 'qa-channel';
   await element('channel').fire('change');
   function descendants(node) { return typeof node === 'string' ? [] : [node, ...(node.children || []).flatMap(descendants)]; }
-  return {element, frames, updateCalls,
+  return {element, frames, updateCalls, calls,
+    deferRemote(){let release;delayRemote=new Promise(resolve=>{release=resolve;});return ()=>{delayRemote=null;release();};},
     async settings() { await settingsNav.fire('click'); await new Promise(setImmediate); },
     text: () => descendants(element('page-content')).map(node => node.textContent).join(' '),
     findButton: text => descendants(element('page-content')).find(node => node.textContent === text),
@@ -87,6 +96,40 @@ async function renderer({serviceOffline = false, updateFailure = false} = {}) {
     poll: () => intervals[0](), seeks: () => seeks,
     progress: () => Number(element('seek-control').style['--progress']) * 180};
 }
+
+test('local playback works without a Bot or channel and transport never writes to KOOK', async () => {
+  const ui=await renderer({noBot:true});
+  ui.element('playback-output').value='local';await ui.element('playback-output').fire('change');
+  assert.equal(ui.element('track-name').textContent,'Local song');
+  assert.equal(ui.element('kook-context').hidden,true);
+  const before=ui.calls.length;await ui.element('play-pause').fire('click');
+  assert.equal(ui.calls[before].action,'local.playback.pause');
+  assert.equal(Object.keys(ui.calls[before].payload.json).length,0);
+  await ui.element('single-repeat').fire('click');
+  assert.ok(ui.calls.some(call=>call.action==='local.playlist.single_repeat'));
+  assert.ok(!ui.calls.slice(before).some(call=>call.action==='playback.pause'||call.payload.json.guild_id||call.payload.json.channel_id));
+});
+
+test('a late channel playback response cannot replace the local queue after changing output', async () => {
+  const ui=await renderer(),release=ui.deferRemote();
+  const old=ui.element('channel').fire('change');
+  await Promise.resolve();
+  ui.element('playback-output').value='local';await ui.element('playback-output').fire('change');
+  release();await old;
+  assert.equal(ui.element('track-name').textContent,'Local song');
+  assert.equal(ui.element('output-label').textContent,'本机音频输出');
+});
+
+test('local volume and mute use independent actions and switching back restores channel state', async () => {
+  const ui=await renderer();ui.element('playback-output').value='local';await ui.element('playback-output').fire('change');
+  ui.element('local-volume').value='23';await ui.element('local-volume').fire('change');
+  assert.equal(ui.element('volume-value').textContent,'23%');
+  await ui.element('local-mute').fire('click');
+  assert.equal(ui.element('local-mute').getAttribute('aria-pressed'),'true');
+  ui.element('playback-output').value='kook';await ui.element('playback-output').fire('change');
+  assert.equal(ui.element('track-name').textContent,'Song A');
+  assert.ok(!ui.calls.some(call=>call.action==='local.playback.stop'||call.action==='playback.stop'));
+});
 
 test('the actual renderer advances every frame and keeps rounded polls continuous', async () => {
   const ui = await renderer();

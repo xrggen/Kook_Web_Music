@@ -128,6 +128,8 @@ def main() -> None:
     application.jinja_env.globals["desktop_config_available"] = local_settings is not None
     if local_settings is not None:
         application.extensions["v3_local_settings"] = local_settings
+        from edge.local_playback import register_local_playback
+        register_local_playback(application)
 
     runtime_health.mark_supervisor_ready()
     platform_run._start_watchdog_once()

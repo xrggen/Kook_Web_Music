@@ -19,6 +19,18 @@ EXTRA = {
     'cloud.pair': ('POST', '/api/admin/edge/pair'),
     'cloud.reconnect': ('POST', '/api/admin/edge/reconnect'),
 }
+LOCAL_ACTIONS = {
+    'local.playlist.current': ('GET', '/api/local/playback'),
+    'local.audio.devices': ('GET', '/api/local/devices'),
+    **{'local.' + name: ('POST', '/api/local/playback/' + route) for name, route in {
+        'playlist.add': 'add', 'playlist.import': 'import', 'playlist.clear': 'clear',
+        'playlist.remove': 'remove', 'playlist.promote': 'promote',
+        'playlist.repeat': 'repeat', 'playlist.single_repeat': 'single_repeat',
+        'playback.pause': 'pause', 'playback.resume': 'resume', 'playback.stop': 'stop',
+        'playback.skip': 'skip', 'playback.seek': 'seek', 'audio.volume': 'volume',
+        'audio.mute': 'mute', 'audio.device': 'device',
+    }.items()},
+}
 PUBLIC_ACTIONS = frozenset({
     'runtime.identity', 'runtime.stats',
     'guild.list', 'channel.list', 'channel.active', 'channel.members', 'music.search',
@@ -42,13 +54,13 @@ class DesktopService:
     def invoke(self, action: str, payload=None, *, internal=False) -> dict:
         if not isinstance(action, str):
             return {'ok': False, 'error': '操作名称无效', 'code': 'UNKNOWN_ACTION'}
-        if not internal and action not in PUBLIC_ACTIONS and action not in EXTRA:
+        if not internal and action not in PUBLIC_ACTIONS and action not in EXTRA and action not in LOCAL_ACTIONS:
             return {'ok': False, 'error': '客户端不支持此操作', 'code': 'UNKNOWN_ACTION'}
         try:
             cleaned = validate_rpc_payload(payload or {})
-            if action in EXTRA:
-                method, path = EXTRA[action]
-                timeout = 20
+            if action in EXTRA or action in LOCAL_ACTIONS:
+                method, path = (EXTRA | LOCAL_ACTIONS)[action]
+                timeout = 90 if action == 'local.playlist.import' else 20
             else:
                 spec = action_spec(action)
                 method, path, timeout = spec.method, spec.path, spec.timeout

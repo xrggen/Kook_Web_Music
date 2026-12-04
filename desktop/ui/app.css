@@ -17,3 +17,4 @@
 .seek-control>input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:12px}
 .seek-control:focus-within .seek-rail{box-shadow:0 0 0 3px var(--accent-soft)}
 .seek-control[data-disabled=true] .seek-thumb{opacity:.45}.seek-control[data-disabled=true]>input{cursor:default}
+#playback-output{width:100%;margin:9px 0 23px}#audio-device{width:100%}.local-intro{margin-top:10px;line-height:1.8}.volume-control{display:flex;align-items:center;gap:8px}.volume-control input{flex:1;min-width:0;height:5px;padding:0;accent-color:var(--accent)}#volume-value{float:right}#local-playback-state{margin-top:15px}.local-error{color:var(--danger);font-size:12px;line-height:1.8;margin-top:10px}.output-note{margin-top:18px}.volume-control button.active{color:var(--accent);background:var(--accent-soft)}

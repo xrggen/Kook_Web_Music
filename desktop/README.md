@@ -4,7 +4,7 @@
 
 ## 启动
 
-1. 解压整个 `KookMusicV3-portable-alpha1.11.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
+1. 解压整个 `KookMusicV3-portable-alpha1.12.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
 2. 直接进入工作台，默认浅色，无需创建账号、登录或设置密码。无边框标题栏支持拖动、最大化和还原；窗口可通过边缘和四角调整大小。
 3. 在“应用设置”填写 KOOK Bot Token、指令白名单，保存后在界面重启播放服务，再选择服务器与语音频道。Cloud 通过 HTTPS 地址与一次性配对码连接。
 
@@ -20,12 +20,15 @@ EXE 同级的 `userdata` 保存配置、音乐账号状态、日志与 WebView2 
 
 ## 实现入口
 
+播放页右侧可切换“本机播放”，使用 Windows 默认设备或指定设备聆听三平台音乐。无需配置 Bot 或加入语音频道；本机队列、循环、播放控制、音量和静音独立于 KOOK。详细用法和边界见 [本机播放](../docs/local-playback.md)。
+
 | 位置 | 职责 |
 | --- | --- |
 | `ui/index.html`、`ui/app.css`、`ui/app.js` | 独立桌面工作台、视图状态、外观、窗口控件与持续播放栏 |
 | `window_host.py` | WebView2、窗口来源检查、原生窗口操作和缩放 |
 | `bridge.py` | 受限操作 IPC、平台二维码状态隔离、非敏感外观偏好 |
 | `client.py` | Guardian 启动、实例识别、服务重启和自有进程回收 |
+| `edge/local_playback.py`、`edge/audio_output.py` | Service 内的本机队列、三平台解析、FFmpeg PCM 解码和 Windows 音频设备输出 |
 | `portable.spec` | 非敏感资源允许清单与冻结打包 |
 
 运行依赖和验收见 [绿色版测试说明](../docs/portable-testing.md)。此 alpha 仍使用系统 Node/npm 音乐 API；FFmpeg/FFprobe 已随包内置，尚未完成三平台能力内建和 Guardian、Service、CloudBridge 的最终三进程拆分。
