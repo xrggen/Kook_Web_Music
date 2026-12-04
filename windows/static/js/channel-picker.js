@@ -3,18 +3,22 @@
     'use strict';
     let instance = 0;
     class ChannelPicker {
-        constructor(select, {getContext, fetchMembers, watchMembers}) {
+        constructor(select, {getContext = () => ({}), fetchMembers, watchMembers, label, emptyText = '没有可用的语音频道'} = {}) {
             this.select = select; this.getContext = getContext; this.fetchMembers = fetchMembers;
             this.watchMembers = watchMembers;
+            this.membersEnabled = typeof fetchMembers === 'function'; this.emptyText = emptyText;
+            this.label = label || select.getAttribute('aria-label') || (this.membersEnabled ? '语音频道' : '选择选项');
+            this.original = {hidden: select.hidden, tabIndex: select.tabIndex, ariaHidden: select.getAttribute('aria-hidden'), className: select.className};
+            this.labels = [];
             this.serial = 0; this.rows = []; this.active = -1; this.opened = false;
             this.uid = 'channel-picker-' + (++instance);
             this.trigger = this.el('button', 'channel-picker-trigger ' + select.className);
             this.trigger.type = 'button'; this.trigger.id = this.uid;
             this.trigger.setAttribute('role', 'combobox');
-            this.trigger.setAttribute('aria-label', select.getAttribute('aria-label') || '语音频道');
+            this.trigger.setAttribute('aria-label', this.label);
             this.trigger.setAttribute('aria-haspopup', 'listbox'); this.trigger.setAttribute('aria-expanded', 'false');
             this.menu = this.el('div', 'channel-picker-menu'); this.menu.id = this.uid + '-menu';
-            this.menu.setAttribute('role', 'listbox'); this.menu.setAttribute('aria-label', '选择语音频道');
+            this.menu.setAttribute('role', 'listbox'); this.menu.setAttribute('aria-label', '选择' + this.label);
             this.trigger.setAttribute('aria-controls', this.menu.id);
             this.preview = this.el('div', 'channel-members-preview');
             this.preview.id = this.uid + '-members'; this.preview.setAttribute('role', 'region');
@@ -25,12 +29,12 @@
             select.classList.add('channel-picker-source');
             select.after(this.trigger); document.body.append(this.menu, this.preview);
             for (const label of document.querySelectorAll('label')) {
-                if (label.htmlFor === select.id) label.htmlFor = this.trigger.id;
+                if (label.htmlFor === select.id) { this.labels.push(label); label.htmlFor = this.trigger.id; }
             }
             this.trigger.addEventListener('click', () => this.opened ? this.close() : this.open());
             this.trigger.addEventListener('keydown', event => this.key(event));
             this.menu.addEventListener('keydown', event => this.key(event));
-            select.addEventListener('change', () => this.sync());
+            this.changed = () => this.sync(); select.addEventListener('change', this.changed);
             this.observer = new MutationObserver(() => this.sync());
             this.observer.observe(select, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['disabled', 'value', 'data-channel-name']});
             this.preview.addEventListener('pointerenter', () => clearTimeout(this.hideTimer));
@@ -43,7 +47,7 @@
                 if (this.preview.contains(event.target)) return;
                 if (this.menu.contains(event.target)) {
                     this.hidePreview();
-                    if (this.keyboardNavigation && this.active >= 0) this.hoverTimer = setTimeout(() => this.showPreview(this.active), 250);
+                    if (this.membersEnabled && this.keyboardNavigation && this.active >= 0) this.hoverTimer = setTimeout(() => this.showPreview(this.active), 250);
                 } else {
                     const rect = this.trigger.getBoundingClientRect();
                     if (['left', 'right', 'top', 'bottom'].some(edge => Math.abs(rect[edge]-this.anchorRect[edge]) > 1)) this.close();
@@ -51,9 +55,11 @@
             };
             document.addEventListener('pointerdown', this.outside);
             document.addEventListener('scroll', this.scrolled, true);
-            window.addEventListener('resize', () => this.close());
-            window.addEventListener('pagehide', () => this.close());
-            document.addEventListener('visibilitychange', () => { if (document.hidden) this.close(); });
+            this.resized = () => this.close(); this.pageHidden = () => this.close();
+            this.visibilityChanged = () => { if (document.hidden) this.close(); };
+            window.addEventListener('resize', this.resized);
+            window.addEventListener('pagehide', this.pageHidden);
+            document.addEventListener('visibilitychange', this.visibilityChanged);
             this.sync();
         }
         el(tag, cls, text) {
@@ -67,7 +73,7 @@
         sync() {
             this.trigger.disabled = this.select.disabled;
             const selected = Array.from(this.select.options).find(option => option.value === this.select.value);
-            const label = selected?.textContent || '选择语音频道';
+            const label = selected?.textContent || '选择' + this.label;
             if (this.trigger.textContent !== label) this.trigger.textContent = label;
             if (!this.opened) return;
             const options = this.availableOptions();
@@ -80,7 +86,7 @@
             options.forEach((option, index) => {
                 const item = this.rows[index];
                 if (item.label.textContent !== option.textContent) item.label.textContent = option.textContent;
-                item.info.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
+                item.info?.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
                 item.name = option.dataset.channelName || option.textContent;
                 if (index === this.active && !this.preview.hidden) {
                     const heading = this.preview.querySelector('.channel-members-heading');
@@ -98,12 +104,15 @@
                 row.tabIndex = -1; row.setAttribute('role', 'option');
                 row.setAttribute('aria-selected', String(option.value === this.select.value));
                 const label = this.el('span', 'channel-picker-name', option.textContent); row.append(label);
-                const info = this.el('button', 'channel-picker-info', 'ⓘ'); info.type = 'button';
-                info.tabIndex = -1; info.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
-                info.addEventListener('click', event => {
-                    event.stopPropagation(); this.activate(index, false); this.showPreview(index);
-                });
-                row.append(info);
+                let info = null;
+                if (this.membersEnabled) {
+                    info = this.el('button', 'channel-picker-info', 'ⓘ'); info.type = 'button';
+                    info.tabIndex = -1; info.setAttribute('aria-label', '查看 ' + option.textContent + ' 的成员');
+                    info.addEventListener('click', event => {
+                        event.stopPropagation(); this.activate(index, false); this.showPreview(index);
+                    });
+                    row.append(info);
+                }
                 row.addEventListener('pointerenter', event => { this.keyboardNavigation = false; if (event.pointerType !== 'touch') this.activate(index); });
                 row.addEventListener('pointerleave', () => this.scheduleHide());
                 row.addEventListener('focus', () => this.activate(index));
@@ -111,7 +120,7 @@
                 this.rows.push({row, label, info, id: option.value, name: option.dataset.channelName || option.textContent});
                 this.menu.append(row);
             }
-            if (!options.length) this.menu.append(this.el('div', 'channel-members-message', '没有可用的语音频道'));
+            if (!options.length) this.menu.append(this.el('div', 'channel-members-message', this.emptyText));
             this.menu.hidden = false; this.trigger.setAttribute('aria-expanded', 'true');
             const rect = this.trigger.getBoundingClientRect();
             this.anchorRect = rect;
@@ -131,9 +140,10 @@
             this.active = index;
             this.rows.forEach((item, i) => item.row.classList.toggle('is-hovered', i === index));
             this.trigger.setAttribute('aria-activedescendant', this.rows[index].row.id);
-            if (preview) this.hoverTimer = setTimeout(() => this.showPreview(index), 250);
+            if (preview && this.membersEnabled) this.hoverTimer = setTimeout(() => this.showPreview(index), 250);
         }
         scheduleHide() {
+            if (!this.membersEnabled) return;
             clearTimeout(this.hoverTimer); clearTimeout(this.hideTimer);
             this.hideTimer = setTimeout(() => this.hidePreview(), 130);
         }
@@ -148,6 +158,20 @@
             this.opened = false; clearTimeout(this.hideTimer); this.hidePreview();
             this.menu.hidden = true; this.trigger.setAttribute('aria-expanded', 'false');
             this.trigger.removeAttribute('aria-activedescendant'); this.trigger.removeAttribute('aria-describedby');
+        }
+        destroy() {
+            this.close(); this.observer.disconnect();
+            this.select.removeEventListener('change', this.changed);
+            document.removeEventListener('pointerdown', this.outside);
+            document.removeEventListener('scroll', this.scrolled, true);
+            document.removeEventListener('visibilitychange', this.visibilityChanged);
+            window.removeEventListener('resize', this.resized); window.removeEventListener('pagehide', this.pageHidden);
+            this.menu.remove(); this.preview.remove(); this.trigger.remove();
+            this.select.hidden = this.original.hidden; this.select.tabIndex = this.original.tabIndex;
+            this.select.className = this.original.className;
+            if (this.original.ariaHidden === null) this.select.removeAttribute('aria-hidden');
+            else this.select.setAttribute('aria-hidden', this.original.ariaHidden);
+            this.labels.forEach(label => { if (label.htmlFor === this.uid) label.htmlFor = this.select.id; });
         }
         choose(index) {
             const item = this.rows[index];
@@ -166,7 +190,7 @@
                     : (this.active+(event.key === 'ArrowDown' ? 1 : -1)+this.rows.length)%this.rows.length;
                 this.activate(next); this.rows[next].row.scrollIntoView({block: 'nearest'}); return;
             }
-            if (event.key === 'Enter' && this.opened && this.active >= 0) { event.preventDefault(); this.choose(this.active); }
+            if ((event.key === 'Enter' || event.key === ' ') && this.opened && this.active >= 0) { event.preventDefault(); this.choose(this.active); }
         }
         positionPreview(row) {
             const rect = row.getBoundingClientRect(), width = Math.min(280, window.innerWidth-16);
@@ -177,6 +201,7 @@
             this.preview.style.top = Math.max(8, Math.min(rect.top, window.innerHeight-this.preview.offsetHeight-8)) + 'px';
         }
         async showPreview(index, quiet = false) {
+            if (!this.membersEnabled) return;
             clearTimeout(this.hoverTimer); clearTimeout(this.refreshTimer); clearTimeout(this.hideTimer);
             if (!this.opened || index !== this.active || this.openContext !== this.contextKey()) return;
             if (this.watchMembers && this.watching !== index) {
