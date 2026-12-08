@@ -106,8 +106,8 @@ def validate_bot_token(value: object) -> str:
 
 
 class LocalSettingsStore:
-    def __init__(self) -> None:
-        self.data_dir = _settings_dir()
+    def __init__(self, data_dir: Path | None = None) -> None:
+        self.data_dir = _settings_dir() if data_dir is None else Path(data_dir).resolve()
         self.settings_path = self.data_dir / "local-settings.dpapi"
         self.web_path = self.data_dir / "web-secret.dpapi"
 

@@ -46,6 +46,31 @@ class FakePlayHandler:
 
 
 class PlaybackStateTests(unittest.TestCase):
+    def test_favorite_source_survives_playlist_prefetch_and_current_track_formatting(self):
+        from utils import format_playlist_data
+        for platform, marker, source, page in [
+            ('wy','PLAYLIST_SONG:123:Song:Artist','123',1),
+            ('qq','QQ_PLAYLIST_SONG:mid123:Song:Artist','mid123',1),
+            ('bili','BILI_PLAYLIST_SONG:BV1ob411377C:2:Song:Artist','BV1ob411377C',2),
+        ]:
+            player=kookvoice.Player('favorites-'+platform,'synthetic-token')
+            player.add_music(marker,{'title':'Song','artist':'Artist'},'guild')
+            state=kookvoice.get_state_snapshot('favorites-'+platform)
+            state['now_playing']=state['play_list'].pop()
+            state['now_playing']['file']='https://example.invalid/resolved-audio'
+            row=format_playlist_data(state)[0]
+            self.assertEqual((platform,source,page),(row['platform'],row['source_id'],row['page']))
+
+    def test_bilibili_add_carries_page_and_original_identity(self):
+        app=Flask(__name__);platform_routes.register_routes(app,object())
+        with mock.patch.object(platform_routes,'get_bili_play_url',return_value={'raw_url':'https://example.invalid/audio','duration':90,'bvid':'BV1ob411377C'}) as resolve,mock.patch.object(platform_routes.kookvoice,'Player') as player:
+            response=app.test_client().post('/api/playlist/add',json={'guild_id':'g','channel_id':'c','song_id':'BV1ob411377C','platform':'bili','page':2})
+            self.assertTrue(response.json['success'])
+            resolve.assert_called_once_with('BV1ob411377C',page=2)
+            metadata=player.return_value.add_music.call_args.args[1]
+            self.assertEqual(('bili','BV1ob411377C',2),(metadata['platform'],metadata['source_id'],metadata['page']))
+            self.assertEqual(400,app.test_client().post('/api/playlist/add',json={'guild_id':'g','channel_id':'c','song_id':'BV1ob411377C','platform':'bili','page':True}).status_code)
+
     def setUp(self):
         self.original_handler = kookvoice.PlayHandler
         self.original_ffmpeg = kookvoice.ffmpeg_bin

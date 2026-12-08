@@ -501,6 +501,7 @@ def _display_metadata(file_path, extra_data):
 def format_playlist_data(play_list_data):
     if not isinstance(play_list_data, dict):
         return []
+    from shared.favorites import track_source
     result = []
     
     # 处理当前播放的歌曲
@@ -522,6 +523,7 @@ def format_playlist_data(play_list_data):
                 artist_name = parts[3]
 
                 result.append({
+                    **track_source(extra_data, file_path),
                     'id': song_id,
                     'name': song_name,
                     'artist': artist_name,
@@ -533,6 +535,7 @@ def format_playlist_data(play_list_data):
         else:
             song_name, artist_name = _display_metadata(file_path, extra_data)
             result.append({
+                    **track_source(extra_data, file_path),
                 'id': 'local',
                 'name': song_name,
                 'artist': artist_name,
@@ -563,6 +566,7 @@ def format_playlist_data(play_list_data):
                 artist_name = parts[3]
 
                 result.append({
+                    **track_source(extra_data, file_path),
                     'id': song_id,
                     'name': song_name,
                     'artist': artist_name,
@@ -573,6 +577,7 @@ def format_playlist_data(play_list_data):
         else:
             song_name, artist_name = _display_metadata(file_path, extra_data)
             result.append({
+                    **track_source(extra_data, file_path),
                 'id': 'local',
                 'name': song_name,
                 'artist': artist_name,

@@ -16,13 +16,14 @@ function duration(value) {
 function playlistRows(rows) {
   return (Array.isArray(rows) ? rows : []).filter(row => row && typeof row === 'object' && !Array.isArray(row)).slice(0, 500)
     .map((row, index) => ({ key: `${row.playing ? 'now' : 'queue'}-${index}`, name: text(row.name) || '未知歌曲', artist: text(row.artist) || '未知歌手',
+      platform: text(row.platform), source_id: text(row.source_id || row.song_id, 128), page: Number.isInteger(row.page) ? row.page : 1,
       playing: row.playing === true, queueIndex: Number.isInteger(row.queue_index) && row.queue_index >= 0 ? row.queue_index : null,
       position: seconds(row.position), duration: seconds(row.duration), number: String(index + 1).padStart(2, '0') }))
 }
 function searchRows(rows, platform) {
   if (!PLATFORMS.some(item => item.id === platform)) return []
   return (Array.isArray(rows) ? rows : []).filter(row => row && validId(row.id)).slice(0, 100).map(row => ({
-    id: text(row.id, 128), name: text(row.name) || '未知歌曲', platform,
+    id: text(row.id, 128), source_id: text(row.id, 128), page: Number.isInteger(row.page) ? row.page : 1, name: text(row.name) || '未知歌曲', platform,
     artist: Array.isArray(row.ar) ? row.ar.map(artist => text(artist?.name)).filter(Boolean).join(' / ').slice(0, 200) : text(row.artist) || '未知歌手',
     album: text(row.al?.name || row.album?.name || row.album) || (platform === 'bili' ? 'Bilibili 视频' : ''),
   }))

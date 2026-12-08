@@ -401,6 +401,7 @@ async def play_music(msg: Message, music_input: str = ''):
             "点歌人": msg.author_id,
             "文字频道": msg.ctx.channel.id,
         }
+        extra_data.update({'platform': 'wy', 'source_id': str(song_id), 'page': 1})
         player.add_music(music_url, extra_data, msg.ctx.guild.id)
         logger.info("[命令:wy] 已加入队列 name=%r", str(song_name)[:120])
 
@@ -453,6 +454,7 @@ async def qq_cmd(msg: Message, music_input: str = ''):
             "点歌人": msg.author_id,
             "文字频道": msg.ctx.channel.id,
         }
+        extra_data.update({'platform': 'qq', 'source_id': str(songmid), 'page': 1})
         player.add_music(music_url, extra_data, msg.ctx.guild.id)
         logger.info("[命令:qq] 已加入队列 name=%r", str(song_name)[:120])
 
@@ -1148,6 +1150,7 @@ async def bili_cmd(msg: Message, music_input: str = '', page_input: str = '0'):
             "platform": "bili",
             "duration": play_info.get("duration", 0),  # 方案A：API已知时长
         }
+        extra_data.update({'source_id': str(bvid), 'page': _target_page if bv_match else 1})
         player.add_music(music_url, extra_data, msg.ctx.guild.id)
         logger.info("[命令:bili] 已加入队列 name=%r duration=%ss", str(song_name)[:120], play_info.get('duration', 0))
 

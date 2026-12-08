@@ -17,6 +17,7 @@ WINDOWS = ROOT / "windows"
 UBUNTU = ROOT / "Ubuntu"
 
 SHARED_FILES = (
+    "static/js/favorites.js", "static/js/cloud-favorites.js", "static/css/favorites.css",
     ".env.example", "account_api.py", "api.py", "app.py", "auth.py", "bili_account_api.py", "bili_utils.py",
     "channel_members.py", "member_stream.py", "config.py", "cookie_login.py", "cookie_login_captcha.py", "create_env.py",
     "kookvoice/__init__.py", "kookvoice/kookvoice.py", "kookvoice/requestor.py",

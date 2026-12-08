@@ -37,6 +37,8 @@ def _self_check() -> int:
         resource_root / 'desktop' / 'ui' / 'mobile-model.js',
         resource_root / 'windows' / 'static' / 'js' / 'channel-picker.js',
         resource_root / 'windows' / 'static' / 'css' / 'channel-picker.css',
+        resource_root / 'windows' / 'static' / 'js' / 'favorites.js',
+        resource_root / 'windows' / 'static' / 'css' / 'favorites.css',
     )
     modules = ("flask", "requests", "khl", "aiohttp", "PIL", "qrcode", "psutil", "dotenv", "webview", "clr", "process_options", "desktop.member_watch", "member_stream", "shared.member_events", "edge.local_playback", "edge.audio_output", "desktop.update_controller", "desktop.update_core", "desktop.update_state")
     missing = [str(path.relative_to(resource_root)) for path in required if not path.is_file()]
@@ -48,6 +50,11 @@ def _self_check() -> int:
         missing.extend('bundled-media:' + row['path'] for row in assets
                        if not (manifest.parent / row['path']).is_file())
     for module in modules:
+        try:
+            importlib.import_module(module)
+        except Exception:
+            missing.append(f"python:{module}")
+    for module in ('shared.favorites', 'desktop.favorites', 'desktop.login_transfer', 'desktop.transfer_crypto'):
         try:
             importlib.import_module(module)
         except Exception:

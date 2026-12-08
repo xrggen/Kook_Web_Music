@@ -189,7 +189,14 @@ test('updater failure never advertises latest or leaks raw exception details', a
 test('OTA is the last settings section even when Service is offline', async () => {
   const ui = await renderer({serviceOffline: true});
   await ui.settings();
-  assert.deepEqual(ui.sectionTitles(), ['外观', '机器人与播放', '云端连接', '应用更新']);
+  assert.deepEqual(ui.sectionTitles(), ['外观', '机器人与播放', '云端连接', '登录信息导入 / 导出', '应用更新']);
+});
+
+test('login transfer defaults to no selected credentials and validates before native calls',async()=>{
+  const ui=await renderer({serviceOffline:true});await ui.settings();
+  for(const label of ['Bot Token','网易云登录信息','QQ 音乐登录信息','Bilibili 登录信息','Cloud 连接信息'])assert.notEqual(ui.findAttribute('aria-label',label).checked,true);
+  await ui.findButton('导出登录信息').fire('click');
+  assert.match(ui.element('toast').textContent,/至少选择/);
 });
 
 test('beta preference uses the restricted intent and survives another check', async () => {

@@ -681,6 +681,8 @@ class Player:
             raise ValueError('第一次启动推流时，你需要指定机器人token')
         music = _validate_media_source(music, allow_playlist_marker=True)
         extra_data = _sanitize_track_metadata(extra_data)
+        from shared.favorites import track_source
+        extra_data.update(track_source(extra_data, music))
 
         _wait_for_stopping_channel(self.channel_id)
         with state_lock:

@@ -1,5 +1,5 @@
 param(
-    [string]$OutputName = "KookMusicV3-portable-alpha1.13"
+    [string]$OutputName = "KookMusicV3-portable-alpha1.14"
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,7 +10,7 @@ $buildDependencyRoot = Join-Path $sharedEnv "packages\kookmusic-v3-build-py313"
 $mediaManifest = Get-Content -LiteralPath (Join-Path $repo 'desktop\ffmpeg-runtime.json') -Raw | ConvertFrom-Json
 $mediaRoot = Join-Path $sharedEnv ("components\ffmpeg\" + $mediaManifest.component_folder)
 if (-not (Test-Path -LiteralPath $mediaRoot -PathType Container)) { throw 'Approved shared FFmpeg component is missing' }
-$workRoot = Join-Path $sharedEnv "codex_temp-script\kookmusic-v3-portable-alpha113-20261204"
+$workRoot = Join-Path $sharedEnv "codex_temp-script\kookmusic-v3-portable-alpha114-20261208"
 $workPath = Join-Path $workRoot "pyinstaller-work"
 $tempPath = Join-Path $workRoot "tmp"
 $pyinstallerCache = Join-Path $sharedEnv "cache\pyinstaller\kookmusic-v3"
@@ -95,6 +95,8 @@ $requiredPackageFiles = @(
     "_internal\desktop\ui\app.js",
     "_internal\desktop\ui\playback-clock.js",
     "_internal\desktop\ui\mobile-model.js",
+    "_internal\windows\static\js\favorites.js",
+    "_internal\windows\static\css\favorites.css",
     "_internal\windows\static\vendor\manifest.json",
     "_internal\windows\static\vendor\README.md",
     "_internal\windows\static\vendor\bootstrap-5.3.0\LICENSE",
@@ -115,7 +117,7 @@ $guide = (Get-Content -LiteralPath $sourceReadme -Raw).Split('## 本机验收与
 Set-Content -LiteralPath $readmePath -Value $guide -Encoding utf8
 
 $forbiddenNames = @(".env", "bootstrap-admin.json", "control.db", "edge_config.db", "edge-agent.dpapi", "local-settings.dpapi", "web-secret.dpapi")
-$forbiddenExtensions = @(".log", ".db", ".sqlite", ".sqlite3", ".pem", ".pfx", ".p12", ".key", ".ppk", ".secret", ".dpapi", ".session")
+$forbiddenExtensions = @(".log", ".db", ".sqlite", ".sqlite3", ".pem", ".pfx", ".p12", ".key", ".ppk", ".secret", ".dpapi", ".session", ".kmlogin")
 $forbiddenDirectoryNames = @("Cookie", "userdata", "data", "logs", "credentials", "secrets")
 $packageFiles = Get-ChildItem -LiteralPath $bundlePath -Recurse -File -Force
 $packageDirectories = Get-ChildItem -LiteralPath $bundlePath -Recurse -Directory -Force

@@ -427,8 +427,27 @@ def run_portable() -> int:
                     pass
             starter = threading.Thread(target=initial_start, name='edge-service-start', daemon=True)
             starter.start()
+        def maintenance(operation):
+            nonlocal job, service
+            if not service_lock.acquire(blocking=False):
+                raise ClientUnavailable('播放服务正在启动或重启，请稍后再试。')
+            try:
+                if stopped.is_set(): raise ClientUnavailable('客户端正在关闭。')
+                if job is not None: job.close(); job = None
+                if service is not None:
+                    if service.wait(timeout=8) is None: raise ClientUnavailable('播放服务尚未停止，未导入登录信息。')
+                    service.close(); service = None
+                try:
+                    return operation()
+                finally:
+                    if not stopped.is_set():
+                        job = ProcessJob()
+                        launch_service()
+            finally:
+                service_lock.release()
         from desktop.window_host import run_window
-        run_window(local_url(port), profile, None if attached else start_service)
+        run_window(local_url(port), profile, None if attached else start_service,
+                   maintenance=None if attached else maintenance)
         return 0
     finally:
         stopped.set()

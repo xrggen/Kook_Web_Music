@@ -22,6 +22,11 @@ def register_management(app, hub, auth):
 
     def authorize(user):
         path = request.path
+        if (path == '/api/me/favorites' and request.method in {'GET', 'POST'}) or (
+            path.startswith('/api/me/favorites/') and request.method == 'DELETE'
+        ):
+            # Session, first-password-change and CSRF checks already ran.
+            return True, None
         if path in {"/account","/status","/monitor"} and user.get("role")!="admin":
             selected=request.args.get("bot","")
             if selected and bots.member_role(user,selected)=="manager":

@@ -98,6 +98,8 @@ def create_app(hub: RelayHub) -> Flask:
     register_member_events(app,hub,control_auth)
     register_runtime_proxy_routes(app, proxy)
     control_auth.register_auth(app)
+    from .favorites import register_favorites
+    register_favorites(app, control_auth)
     if os.environ.get("CLOUD_ALLOW_LEGACY_SINGLE_BOT","").lower()=="true":
         legacy=os.environ.get("CLOUD_LEGACY_BOT_ID","").strip()
         if legacy:

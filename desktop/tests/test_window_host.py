@@ -1,11 +1,19 @@
 import unittest
 from unittest import mock
 
-from desktop.window_host import RESIZE_EDGES, WindowControls, renderer_html
+from desktop.window_host import RESIZE_EDGES, WindowControls, DesktopBridge, renderer_html
 from desktop.native_frame import FRAME_STYLE_MASK, configure_native_frame, without_system_frame
 
 
 class WindowHostTests(unittest.TestCase):
+    def test_private_collection_and_transfer_methods_reject_foreign_origin(self):
+        controls=DesktopBridge.__new__(DesktopBridge)
+        controls._origin='about:blank';controls._window=mock.Mock()
+        controls._window.get_current_url.return_value='https://untrusted.invalid/'
+        controls._favorites=mock.Mock();controls._login_transfer=mock.Mock()
+        self.assertFalse(controls.favorites('list')['ok'])
+        self.assertFalse(controls.login_transfer('export',{})['ok'])
+        controls._favorites.invoke.assert_not_called();controls._login_transfer.invoke.assert_not_called()
     def test_renderer_embeds_fractional_progress_clock_before_its_controller(self):
         html = renderer_html()
         self.assertNotIn('/*CLIENT_', html)

@@ -416,6 +416,9 @@ def register_routes(app, bot):
             return jsonify({'success': False, 'error': str(exc)}), 400
         if platform not in _ALLOWED_PLATFORMS:
             return jsonify({'success': False, 'error': '不支持的平台'}), 400
+        page = data.get('page', 1)
+        if type(page) is not int or not 1 <= page <= 10000 or (platform != 'bili' and page != 1):
+            return jsonify({'success': False, 'error': '分 P 参数无效'}), 400
         if not _queue_has_capacity(channel_id, 1):
             return jsonify({'success': False, 'error': f'播放队列已达到上限（{MAX_QUEUE_TRACKS} 首）'}), 409
 
@@ -423,7 +426,7 @@ def register_routes(app, bot):
             if platform == 'qq':
                 url = get_qq_music_url(song_id)
             elif platform == 'bili':
-                info = get_bili_play_url(song_id)
+                info = get_bili_play_url(song_id, page=page)
                 if not info:
                     return jsonify({'success': False, 'error': '无法获取B站音频URL'})
                 url = info.get('raw_url', '')
@@ -437,6 +440,8 @@ def register_routes(app, bot):
 
             player = kookvoice.Player(channel_id, BOT_TOKEN)
             extra = {'title': song_name, 'artist': artist_name}
+            from shared.favorites import source_metadata
+            extra.update(source_metadata(platform, info.get('bvid', song_id) if platform == 'bili' else song_id, page))
             if platform == 'bili':
                 extra['platform'] = 'bili'
                 extra['duration'] = bili_duration

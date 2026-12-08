@@ -71,7 +71,7 @@ class WindowControls:
 
 
 class DesktopBridge(WindowControls):
-    def __init__(self, base_url, profile, restart=None):
+    def __init__(self, base_url, profile, restart=None, maintenance=None):
         super().__init__()
         from desktop.bridge import DesktopService
         from desktop.update_controller import UpdateController
@@ -79,6 +79,11 @@ class DesktopBridge(WindowControls):
         self._service = DesktopService(base_url)
         self._updates = UpdateController(store=UpdateStore(Path(profile).parent.resolve() / 'updates', 'local-preferences'))
         self._preferences = Path(profile).parent / 'ui-preferences.json'
+        from desktop.favorites import DesktopFavorites
+        self._favorites = DesktopFavorites(Path(profile).parent / 'favorites.sqlite3')
+        from desktop.login_transfer import LoginAdapter, LoginTransfer
+        self._login_transfer = LoginTransfer(LoginAdapter(Path(profile).parent,
+            lambda: self._service.invoke('runtime.identity').get('data', {})), maintenance)
         self._restart = restart
         self._restart_lock = threading.Lock()
         from desktop.member_watch import MemberWatch
@@ -100,6 +105,14 @@ class DesktopBridge(WindowControls):
 
     def request(self, action, payload=None):
         return self._service.invoke(action, payload) if self._allowed() else {'ok': False, 'error': '窗口来源无效'}
+
+    def favorites(self, action, payload=None):
+        if not self._allowed(): return {'ok': False, 'error': '窗口来源无效'}
+        return self._favorites.invoke(action, payload if payload is not None else {}, self._window)
+
+    def login_transfer(self, action, payload=None):
+        if not self._allowed(): return {'ok': False, 'error': '窗口来源无效'}
+        return self._login_transfer.invoke(action, payload if payload is not None else {}, self._window)
 
     def updates(self, action, payload=None):
         if not self._allowed():
@@ -145,17 +158,18 @@ def renderer_html() -> str:
     normalizer = '(function(){const module={exports:{}};' + model.read_text(encoding='utf-8') + ';window.KookModel=module.exports;})();'
     shared = folder.parents[1] / 'windows' / 'static'
     return ((folder / 'index.html').read_text(encoding='utf-8')
-            .replace('/*CLIENT_CSS*/', (folder / 'app.css').read_text(encoding='utf-8') + (shared / 'css/channel-picker.css').read_text(encoding='utf-8'))
+            .replace('/*CLIENT_CSS*/', (folder / 'app.css').read_text(encoding='utf-8') + (shared / 'css/channel-picker.css').read_text(encoding='utf-8') + (shared / 'css/favorites.css').read_text(encoding='utf-8'))
+            .replace('/*CLIENT_FAVORITES*/', (shared / 'js/favorites.js').read_text(encoding='utf-8'))
             .replace('/*CLIENT_PICKER*/', (shared / 'js/channel-picker.js').read_text(encoding='utf-8'))
             .replace('/*CLIENT_MODEL*/', normalizer).replace('/*CLIENT_CLOCK*/', (folder / 'playback-clock.js').read_text(encoding='utf-8'))
             .replace('/*CLIENT_JS*/', (folder / 'app.js').read_text(encoding='utf-8')))
 
 
-def run_window(base_url: str, profile, restart=None, title="gen Music") -> None:
+def run_window(base_url: str, profile, restart=None, title="gen Music", maintenance=None) -> None:
     import webview
     from desktop.native_frame import configure_native_frame
 
-    controls = DesktopBridge(base_url, profile, restart)
+    controls = DesktopBridge(base_url, profile, restart, maintenance)
     webview.settings["ALLOW_FILE_URLS"] = False
     webview.settings["ALLOW_DOWNLOADS"] = False
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False

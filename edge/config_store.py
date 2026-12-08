@@ -54,11 +54,13 @@ class EdgeRelayConfig:
 class EdgeConfigStore:
     """Persistent Edge relay configuration, independent from the Web auth database."""
 
-    def __init__(self, platform_dir: Path):
+    def __init__(self, platform_dir: Path, *, database_path: Path | None = None):
         self.platform_dir = Path(platform_dir).resolve()
         self.data_dir = self.platform_dir / "data"
         configured = os.environ.get("EDGE_CONFIG_DATABASE_PATH", "").strip()
-        if configured:
+        if database_path is not None:
+            self.path = Path(database_path).resolve()
+        elif configured:
             path = Path(configured).expanduser()
             if not path.is_absolute():
                 path = self.platform_dir / path

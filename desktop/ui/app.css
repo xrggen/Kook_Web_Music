@@ -20,3 +20,5 @@
 #playback-output{width:100%;margin:0}#audio-device{width:100%}.local-intro{margin-top:10px;line-height:1.8}.volume-control{display:flex;align-items:center;gap:8px}.volume-control input{flex:1;min-width:0;height:5px;padding:0;accent-color:var(--accent)}#volume-value{float:right}#local-playback-state{margin-top:15px}.local-error{color:var(--danger);font-size:12px;line-height:1.8;margin-top:10px}.output-note{margin-top:18px}.volume-control button.active{color:var(--accent);background:var(--accent-soft)}
 
 .workspace-title-row{display:flex;align-items:center;gap:16px;min-width:0}.playback-output-control{width:154px;flex-shrink:0}.playback-output-control .channel-picker-trigger{padding-top:8px;padding-bottom:8px;font-size:12px}.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+.login-transfer-choices{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:18px}.login-transfer-choices .checkbox{margin:0}.form-note{white-space:pre-line}

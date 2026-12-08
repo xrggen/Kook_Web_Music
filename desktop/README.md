@@ -4,7 +4,7 @@
 
 ## 启动
 
-1. 解压整个 `KookMusicV3-portable-alpha1.13.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
+1. 解压整个 `KookMusicV3-portable-alpha1.14.zip`，双击 `KookMusicV3/KookMusicV3.exe`。
 2. 直接进入工作台，默认浅色，无需创建账号、登录或设置密码。无边框标题栏支持拖动、最大化和还原；窗口可通过边缘和四角调整大小。
 3. 在“应用设置”填写 KOOK Bot Token、指令白名单，保存后在界面重启播放服务，再选择服务器与语音频道。Cloud 通过 HTTPS 地址与一次性配对码连接。
 

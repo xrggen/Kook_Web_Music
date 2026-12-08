@@ -228,11 +228,11 @@ class LocalPlayer:
             if self.current:
                 duration = self.current['duration']
                 position = self._position()
-                now.append({key: self.current[key] for key in ('id', 'name', 'artist', 'platform', 'duration')})
+                now.append({key: self.current[key] for key in ('id', 'name', 'artist', 'platform', 'duration', 'song_id', 'page')})
                 now[0].update(playing=True, position=min(duration, position) if duration else position)
             return {'success': True, 'status': self.status, 'error': self.error, 'volume': self.volume,
                     'muted': self.muted, 'device': self.device,
-                    'playlist': now + [{**{key: item[key] for key in ('id', 'name', 'artist', 'platform', 'duration')},
+                    'playlist': now + [{**{key: item[key] for key in ('id', 'name', 'artist', 'platform', 'duration', 'song_id', 'page')},
                                         'playing': False, 'queue_index': index} for index, item in enumerate(self.queue)],
                     'playback_modes': {'single_repeat': self.single_repeat, 'playlist_repeat': self.list_repeat}}
 

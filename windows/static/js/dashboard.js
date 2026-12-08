@@ -305,8 +305,8 @@ function updateTargetUI() {
         : '频道：—';
     document.getElementById('target-status-dot').classList.toggle('ready', hasTarget);
 
-    setVisible('dashboard-empty-state', !hasTarget);
-    setVisible('music-search-container', hasTarget);
+    setVisible('dashboard-empty-state', !hasTarget && !window.KookCloudFavorites?.showing);
+    setVisible('music-search-container', hasTarget || !!window.KookCloudFavorites);
     setVisible('player-container', hasTarget);
     setVisible('playlist-container', hasTarget);
     if (!hasTarget) {
@@ -445,6 +445,7 @@ function updatePlaylist(playlist) {
         removeIcon.className = 'bi bi-x-lg';
         removeButton.appendChild(removeIcon);
         removeButton.addEventListener('click', () => removeFromPlaylist(item.queue_index ?? position));
+        if(window.KookCloudFavorites)actionCell.appendChild(window.KookCloudFavorites.button(item));
         actionCell.appendChild(removeButton);
 
         row.append(indexCell, trackCell, actionCell);
@@ -453,6 +454,7 @@ function updatePlaylist(playlist) {
 }
 
 function updateNowPlaying(item) {
+    window.KookCloudFavorites?.now(item);
     const playing = Boolean(item);
     document.getElementById('current-song').textContent = item?.name || '未播放';
     document.getElementById('current-artist').textContent = item?.artist || '等待添加歌曲';
@@ -463,6 +465,8 @@ function updateNowPlaying(item) {
 function bindEvents() {
     document.querySelectorAll('input[name="platform"]').forEach(radio => {
         radio.addEventListener('change', event => {
+            if(event.target.value==='favorites'){++searchRequestSequence;window.KookCloudFavorites?.open();return;}
+            window.KookCloudFavorites?.close();
             currentPlatform = event.target.value;
             ++searchRequestSequence;
             setVisible('search-results', false);
@@ -636,8 +640,9 @@ function displaySearchResults(songs, platform) {
             id: song.id,
             name: song.name || '未知歌曲',
             artist,
-            platform
+            platform,page:song.page||1
         }, addButton));
+        if(window.KookCloudFavorites)actionCell.appendChild(window.KookCloudFavorites.button({source_id:String(song.id),name:song.name,artist,platform,page:song.page||1}));
         actionCell.appendChild(addButton);
 
         row.append(songCell, artistCell, albumCell, actionCell);
@@ -665,7 +670,8 @@ async function addSongToPlaylist(song, button) {
                 song_id: song.id,
                 song_name: song.name,
                 artist_name: song.artist,
-                platform: song.platform
+                platform: song.platform,
+                page: song.page||1
             })
         });
         if (!data.success) {

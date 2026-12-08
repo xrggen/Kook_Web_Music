@@ -13,9 +13,10 @@
 | Cloud Web、Relay、多机器人与路由缓存 | [cloud/run.py](../cloud/run.py) · [cloud/app.py](../cloud/app.py) | `relay.py`、`runtime_proxy.py`、`agent_registry.py`、`bot_registry.py`、`management.py`；[多机器人设计](v3-cloud-multi-bot.md)。Web 页面和鉴权复用 `windows/` |
 | Edge 启动、重连、设置 | [edge/run.py](../edge/run.py) · [edge/agent.py](../edge/agent.py) | `local_control.py` 调用本地 Web API，`management.py` 提供管理入口，`templates/` 提供 Edge 设置页 |
 | V3 Windows 独立客户端与本地配置 | [desktop/client.py](../desktop/client.py) · [edge/local_settings.py](../edge/local_settings.py) | [测试说明](portable-testing.md)、`desktop/window_host.py`、`desktop/native_frame.py`、`desktop/ffmpeg-runtime.json`、`desktop/bridge.py`、`desktop/ui/`、`edge/local_access.py`、`desktop/portable.spec`、`scripts/build-portable.ps1`、`edge/identity.py`、`edge/templates/settings.html`、`edge/static/edge-settings.js` |
+| Windows 登录信息加密备份 | [备份说明](login-transfer.md) · [desktop/login_transfer.py](../desktop/login_transfer.py) | `desktop/transfer_crypto.py` 使用 Windows CNG，原生文件对话框与类别选择；导入在 Guardian 暂停服务后执行并重启；无 Cloud/Relay 接口 |
 | 客户端 OTA 本地逻辑 | [desktop/update_controller.py](../desktop/update_controller.py) · [接入记录](client-ota.md) | `desktop/update_core.py`、`desktop/update_state.py` 负责状态、包校验、事务及产品隔离；`desktop/build_info.py` 为公开构建身份；`window_host.py` 限定窗口来源，`ui/app.js` 提供设置页入口；统一平台未接入，下载与安装未启用 |
 | Windows 本机音频播放 | [edge/local_playback.py](../edge/local_playback.py) · [用法与设计](local-playback.md) | `edge/audio_output.py` 输出 PCM 到 Windows 设备；`desktop/bridge.py` 的固定 `local.*` 操作；独立队列、音量、循环和解码进程，不进入 Cloud Relay |
-| 跨平台个人收藏（规划） | [收藏功能设计](favorites-design.md) | Windows 安装级存储、Cloud 用户级存储、三平台来源身份与直接点播、本地 JSON 导入导出；尚未实现 |
+| 跨平台个人收藏 | [收藏功能设计](favorites-design.md) | Windows 安装级存储、Cloud 用户级存储、三平台来源身份与直接点播、本地 JSON 导入导出；`shared/favorites.py`、`cloud/favorites.py`、`desktop/favorites.py` 与共用 `static/js/favorites.js` |
 | 频道成员预览与事件订阅 | [windows/channel_members.py](../windows/channel_members.py) · [成员事件协议](member-events-protocol.md) | `shared/member_events.py`、`windows/member_stream.py`、`cloud/member_events.py`、`desktop/member_watch.py`；共用 `static/js/channel-picker.js` / `member-events.js`，事件通知后读取短缓存快照 |
 | Cloud / Edge 协议 | [shared/relay_protocol.py](../shared/relay_protocol.py) | 消息封装、业务动作白名单、超时与校验 |
 | Cloud 证书自动加载 | [cloud/deployment/](../cloud/deployment/) | 公开证书文件监视、Caddy 信号加载、11 个端口的证书与 TLS 校验；[部署说明](cloud-edge-deployment.md#证书更新与自动加载) |

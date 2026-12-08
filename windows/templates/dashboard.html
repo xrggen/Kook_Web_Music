@@ -10,6 +10,7 @@
     <link href="{{ url_for('static', filename='css/app.css', v='1.0') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/dashboard.css', v='3.1') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='css/channel-picker.css', v='1.0') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/favorites.css', v='1.0') }}" rel="stylesheet">
     {% include '_app_early_ui.html' %}
 </head>
 <body class="dashboard-page"{% if deployment_role|default('') == 'edge' %} data-edge-desktop="v3"{% endif %}>
@@ -147,7 +148,12 @@
 
                             <input type="radio" name="platform" id="platform-bili" value="bili">
                             <label for="platform-bili"><span class="platform-dot bili"><i class="bi bi-play-btn"></i></span>Bilibili</label>
+                            {% if deployment_role|default('') == 'cloud' %}
+                            <input type="radio" name="platform" id="platform-favorites" value="favorites">
+                            <label for="platform-favorites"><span class="platform-dot"><i class="bi bi-star"></i></span>收藏夹</label>
+                            {% endif %}
                         </div>
+                        <div id="cloud-favorites-view" hidden></div>
                     </section>
 
                     <section class="results-panel" id="search-results" hidden>
@@ -205,7 +211,7 @@
                 <span class="now-playing-art" aria-hidden="true"><i class="bi bi-music-note-beamed"></i></span>
                 <div class="now-playing-text">
                     <div class="title-line">
-                        <strong id="current-song">未播放</strong>
+                        <strong id="current-song">未播放</strong><span id="current-favorite" class="favorite-now"></span>
                         <span class="playing-indicator" id="playing-indicator"><i class="bi bi-soundwave"></i></span>
                     </div>
                     <span id="current-artist">等待添加歌曲</span>
@@ -254,7 +260,11 @@
     <script src="/static/vendor/bootstrap-5.3.0/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script src="{{ url_for('static', filename='js/member-events.js', v='1.0') }}"></script>
     <script src="{{ url_for('static', filename='js/channel-picker.js', v='2.0') }}"></script>
-    <script src="{{ url_for('static', filename='js/dashboard.js', v='3.6') }}"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js', v='3.7') }}"></script>
+    {% if deployment_role|default('') == 'cloud' %}
+    <script src="{{ url_for('static', filename='js/favorites.js', v='1.0') }}"></script>
+    <script src="{{ url_for('static', filename='js/cloud-favorites.js', v='1.0') }}"></script>
+    {% endif %}
     <script src="{{ url_for('static', filename='js/dashboard-ui.js', v='1.2') }}"></script>
     {% if deployment_role|default('') == 'edge' %}<script src="/edge-static/desktop-status.js?v=1.0"></script>{% endif %}
 </body>
