@@ -19,6 +19,8 @@ class WindowHostTests(unittest.TestCase):
         self.assertNotIn('/*CLIENT_', html)
         self.assertIn('step="0.01"', html)
         self.assertIn('id="seek-control"', html)
+        self.assertIn('id="page-content" data-view="play"',html)
+        self.assertNotIn('id="page-content" data-page=',html)
         self.assertLess(html.index('root.KookPlaybackClock = Clock'),
                         html.index('new window.KookPlaybackClock()'))
 
@@ -29,13 +31,14 @@ class WindowHostTests(unittest.TestCase):
         window.native.Handle.ToInt64.return_value = 1234
         from types import SimpleNamespace
         forms = SimpleNamespace(FormBorderStyle=SimpleNamespace(**{'None': 'borderless'}), Padding=lambda value: value)
-        with mock.patch.dict('sys.modules', {'System.Windows.Forms': forms}), mock.patch('desktop.native_frame.ctypes.WinDLL', create=True) as dll:
+        with mock.patch.dict('sys.modules', {'System.Windows.Forms': forms}), mock.patch('desktop.native_frame.ctypes.WinDLL', create=True) as dll, mock.patch('desktop.native_frame.attach_window_fit') as fit:
             dll.return_value.GetWindowLongPtrW.return_value = styles
             configure_native_frame(window)
             self.assertEqual('borderless', window.native.FormBorderStyle)
             self.assertEqual(0, window.native.Padding)
             dll.return_value.SetWindowLongPtrW.assert_called_once_with(1234, -16, without_system_frame(styles))
             self.assertEqual(2, dll.return_value.DwmSetWindowAttribute.call_count)
+            fit.assert_called_once_with(window)
 
     def test_window_controls_are_restricted_to_local_document(self):
         controls = WindowControls('http://127.0.0.1:18483')

@@ -59,6 +59,14 @@ test('separate login product has no hosted/local actions and supports no authori
   assert.equal(p.calls.filter(r=>r.action.startsWith('local.')||r.action.startsWith('runtime.')||r.action==='cloud.pair').length,0);
   assert.equal(p.el('main-view').hidden,false);
 });
+test('content view identity does not become a clickable navigation target',async()=>{
+  const p=await renderer();const root=p.el('page-content');
+  assert.equal(root.dataset.view,'play');assert.equal(root.dataset.page,undefined);
+  await p.nav.find(e=>e.dataset.page==='settings').fire('click');
+  assert.equal(root.dataset.view,'settings');assert.equal(root.dataset.page,undefined);
+  await p.nav.find(e=>e.dataset.page==='play').fire('click');
+  assert.equal(root.dataset.view,'play');assert.equal(root.dataset.page,undefined);
+});
 test('write captures explicit Bot/guild/channel and server generation',async()=>{
   const p=await renderer();await p.selectBot();await p.selectChannel();await p.el('play-pause').fire('click');
   const call=p.calls.find(r=>r.action==='playback.pause');assert.equal(call.payload.bot_id,'bot1');

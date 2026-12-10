@@ -22,3 +22,34 @@
 .workspace-title-row{display:flex;align-items:center;gap:16px;min-width:0}.playback-output-control{width:154px;flex-shrink:0}.playback-output-control .channel-picker-trigger{padding-top:8px;padding-bottom:8px;font-size:12px}.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 .login-transfer-choices{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:18px}.login-transfer-choices .checkbox{margin:0}.form-note{white-space:pre-line}
+
+/* The native fit controller provides the effective viewport; only content panes scroll. */
+html,body{width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+body{display:grid;grid-template-rows:44px minmax(0,1fr) 96px}
+.titlebar{grid-row:1}.app{grid-row:2;height:auto;min-height:0;grid-template-rows:minmax(0,1fr)}
+.player{grid-row:3;min-width:0}
+.sidebar,.workspace,.context-panel{min-width:0;min-height:0}
+.workspace{display:flex;flex-direction:column;overflow:hidden}
+.workspace-heading,.workspace>.banner{flex-shrink:0}
+#page-content{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.context-panel{padding:22px 18px 14px;scrollbar-width:thin;overscroll-behavior:contain}
+.context-panel .bot-avatar{width:38px;height:38px;margin:12px 0 8px;border-radius:12px}
+.context-panel .bot-avatar svg{width:23px;height:23px}
+.context-panel .target-box{margin-top:16px;padding-top:0}
+.context-panel label{margin:12px 0 6px}
+.context-panel .target-buttons{margin:12px 0 8px}
+.context-panel .output-note{margin-top:10px;line-height:1.5}
+.context-panel .cloud-box{margin-top:12px;padding-top:12px}
+.context-panel .cloud-box>div{margin-top:10px}
+.context-panel .cloud-box p{margin:8px 0}
+.context-panel .cloud-box .text-button{padding:6px 0}
+#page-content[data-view=play]{display:flex;flex-direction:column;gap:18px;overflow:hidden}
+#page-content[data-view=play]>.panel{display:flex;flex-direction:column;min-height:0;margin:0}
+#page-content[data-view=play]>.panel:first-child{flex:0 1 auto;max-height:60%;overflow:hidden}
+#page-content[data-view=play]>.panel:last-child{flex:1 1 0;min-height:145px}
+#page-content[data-view=play] .panel-heading,#page-content[data-view=play] .tabs,#page-content[data-view=play] .search-form{flex-shrink:0}
+#page-content[data-view=play]>.panel:first-child>div:last-child:not(.tabs):not(.panel-heading){min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#queue-rows{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#queue-rows>.empty{height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 12px}
+#queue-rows>.empty .empty-symbol{font-size:24px;line-height:1.2;margin-bottom:6px}
+.track-meta,.output{flex-shrink:0}.transport{min-width:0}

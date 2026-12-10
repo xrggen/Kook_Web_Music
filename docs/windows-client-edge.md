@@ -7,7 +7,7 @@
 ## 运行绿色版
 
 1. 使用 Windows 10/11 x64，安装 Microsoft Edge WebView2 Runtime。
-2. 完整解压已验收包 `KookMusicClientEdge-0.1.0-alpha.3.zip`。
+2. 完整解压已验收包 `KookMusicClientEdge-0.1.0-alpha.5.zip`。
 3. 双击 `KookMusicClientEdge/KookMusicClientEdge.exe`。不用安装 Python、Node 或 FFmpeg。
 4. 直接填写 Cloud 用户名和密码。Cloud 固定为 `https://music.12306.gd.cn:28443`，认证固定使用已有账号登录与 Session/CSRF 协议，不支持选择服务地址或认证提供方。这里填写 Cloud 账号，不是 Bot Token 或 KOOK 账号。
 5. 选择机器人、服务器、语音频道，加入频道后搜索歌曲并添加。只有查看权限的账号不能控制播放；没有机器人授权时请联系 Cloud 管理员。
@@ -17,6 +17,8 @@
 内置服务目标同时用于 HTTPS 和成员 WSS；网络层拒绝登录参数中的地址/认证提供方。旧会话仅在绑定同一内置 Cloud 时恢复，其他地址的旧会话会失效，不会将会话信息发送给其他服务。客户端不内置公共登录账号或密码，用户权限继续由 Cloud 校验。
 
 默认用户数据在 `%LOCALAPPDATA%/genMusic/client-edge`；开发和本机验收可用 `KOOKMUSIC_CLIENT_EDGE_DATA` 指向共享环境 `env/projects/kookmusic-client-edge/`。不要指向原 Edge 的 userdata，也不要迁移 Token、Cookie 或连接密钥。关闭窗口与退出账号都不停止远端播放、不清空远端队列。
+
+拖动窗口边角时，界面按可用尺寸与显示器 DPI 自动调整比例；缩小后导航、频道控制和底部播放器仍完整显示。标题与播放栏固定，长搜索结果、队列和设置内容在各自区域内滚动。最大化恢复正常比例，不支持用 Ctrl+滚轮单独改变浏览器缩放。
 
 ## 与原 Windows Edge 的关系
 

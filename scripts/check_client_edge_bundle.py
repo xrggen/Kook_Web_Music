@@ -26,7 +26,7 @@ def verify(folder):
         files.append(relative)
     root=Path(__file__).resolve().parents[1]
     for asset in ['client_edge/ui/index.html','client_edge/ui/app.js','client_edge/ui/app.css','client_edge/ui/icons.js',
-                  'desktop/ui/playback-clock.js','windows/static/js/channel-picker.js','windows/static/js/favorites.js']:
+                  'desktop/ui/app.css','desktop/ui/playback-clock.js','windows/static/js/channel-picker.js','windows/static/js/favorites.js']:
         if (folder/'_internal'/asset).read_bytes()!=(root/asset).read_bytes():raise ValueError('Stale packaged asset: '+asset)
     return {'files':len(files),'bytes':sum((folder/p).stat().st_size for p in files),'gui_subsystem':True,
             'hosted_components':False,'protected_files':False,'assets_match':True}

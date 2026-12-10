@@ -48,7 +48,7 @@ jobs:
         run: |
           $env:KOOKMUSIC_QA_SCRATCH = Join-Path $env:RUNNER_TEMP 'client-edge-tests'
           New-Item -ItemType Directory -Path $env:KOOKMUSIC_QA_SCRATCH -Force | Out-Null
-          python -B -m unittest client_edge.tests.test_transport client_edge.tests.test_product client_edge.tests.test_members desktop.tests.test_window_host desktop.tests.test_system_tls
+          python -B -m unittest client_edge.tests.test_transport client_edge.tests.test_product client_edge.tests.test_members desktop.tests.test_window_layout desktop.tests.test_window_host desktop.tests.test_system_tls
       - name: Verify controller, clock and channel menu
         run: node --test client_edge/tests/renderer.test.cjs desktop/tests/playback-clock.test.cjs wechat-tests/channel-picker.test.js
 

@@ -1,6 +1,7 @@
 """Remove OS non-client decoration; the application retains its resize grips."""
 import ctypes
 from ctypes import wintypes
+from desktop.window_layout import attach_window_fit
 
 
 FRAME_STYLE_MASK = 0x00C00000 | 0x00040000  # WS_CAPTION (includes BORDER/DLGFRAME), THICKFRAME
@@ -33,3 +34,4 @@ def configure_native_frame(window):
     # Border color is supported on Windows 11; earlier versions simply reject it.
     dwm.DwmSetWindowAttribute(handle, 34, ctypes.byref(no_color), ctypes.sizeof(no_color))
     user32.SetWindowPos(handle, None, 0, 0, 0, 0, 0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010)
+    attach_window_fit(window)
