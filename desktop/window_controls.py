@@ -63,5 +63,3 @@ class WindowControls:
         from System import Action
         self._window.native.Invoke(Action(lambda: self._window.native.SetBounds(x, y, width, height)))
         return True
-
-

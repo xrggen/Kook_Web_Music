@@ -7,7 +7,7 @@
 ## 运行绿色版
 
 1. 使用 Windows 10/11 x64，安装 Microsoft Edge WebView2 Runtime。
-2. 完整解压 `KookMusicClientEdge-0.1.0-alpha.2.zip`。
+2. 完整解压已验收包 `KookMusicClientEdge-0.1.0-alpha.2-tested.zip`。
 3. 双击 `KookMusicClientEdge/KookMusicClientEdge.exe`。不用安装 Python、Node 或 FFmpeg。
 4. 填写 Cloud **HTTPS 根地址（含端口）**、Cloud 用户名和密码，例如 `https://music.12306.gd.cn:28443`。这里填写 Cloud 账号，不是 Bot Token 或 KOOK 账号。
 5. 选择机器人、服务器、语音频道，加入频道后搜索歌曲并添加。只有查看权限的账号不能控制播放；没有机器人授权时请联系 Cloud 管理员。
