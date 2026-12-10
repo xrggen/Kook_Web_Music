@@ -8,6 +8,8 @@ on:
       - 'cloud/**'
       - 'edge/**'
       - 'shared/**'
+      - 'client_edge/**'
+      - 'desktop/**'
       - 'wechat-miniapp/**'
       - 'wechat-tests/**'
       - 'scripts/check_platform_sync.py'
@@ -20,6 +22,8 @@ on:
       - 'cloud/**'
       - 'edge/**'
       - 'shared/**'
+      - 'client_edge/**'
+      - 'desktop/**'
       - 'wechat-miniapp/**'
       - 'wechat-tests/**'
       - 'scripts/check_platform_sync.py'
@@ -27,6 +31,27 @@ on:
       - '.github/workflows/platform-sync.yml'
 
 jobs:
+  client-edge-tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Cloud client test dependencies
+        run: python -m pip install requests aiohttp
+      - name: Verify private session and product boundaries
+        shell: pwsh
+        run: |
+          $env:KOOKMUSIC_QA_SCRATCH = Join-Path $env:RUNNER_TEMP 'client-edge-tests'
+          New-Item -ItemType Directory -Path $env:KOOKMUSIC_QA_SCRATCH -Force | Out-Null
+          python -B -m unittest client_edge.tests.test_transport client_edge.tests.test_product client_edge.tests.test_members desktop.tests.test_window_host desktop.tests.test_system_tls
+      - name: Verify controller, clock and channel menu
+        run: node --test client_edge/tests/renderer.test.cjs desktop/tests/playback-clock.test.cjs wechat-tests/channel-picker.test.js
+
   verify-shared-runtime:
     runs-on: ubuntu-latest
     steps:

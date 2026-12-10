@@ -4,6 +4,8 @@ KOOK Web Music 是可自托管的音乐机器人和控制台。它能在 KOOK �
 
 ## 怎么跑起来
 
+本分支 `windows-client-edge` 新增面向最终用户的 **Windows 纯云控客户端**。解压后运行 `KookMusicClientEdge.exe`，登录 Cloud 账号，选择授权机器人与 KOOK 频道即可点歌。客户端不托管 Bot，不需要 Node / FFmpeg，不监听服务端口；关闭客户端不影响远端播放。完整用法见 [Windows Client Edge](docs/windows-client-edge.md)。原 Windows Edge 托管程序继续独立维护。
+
 | 需求 | 启动入口 | 接下来读 |
 | --- | --- | --- |
 | 在 Windows 上运行机器人和本地控制台 | `python windows/run.py` | [Windows 快速启动](windows/README.md) |

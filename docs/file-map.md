@@ -1,5 +1,7 @@
 # 项目文件地图
 
+纯云控 Windows 产品入口为 [`client_edge/entrypoint.py`](../client_edge/entrypoint.py)，网络与登录在 `client_edge/transport.py`，窗口与固定动作桥在 `client_edge/window.py`，DPAPI 在 `client_edge/storage.py`，事件订阅在 `client_edge/member_watch.py`，界面和测试在 `client_edge/ui/`、`client_edge/tests/`。与原 Edge 共用的原生窗口控件已抽到 `desktop/window_controls.py`；独立打包入口为 `scripts/build-client-edge.ps1`。参见 [用法与设计](windows-client-edge.md)。
+
 路径以仓库根目录为起点。播放端的 Windows 和 Ubuntu 目录共享运行逻辑，修改共享实现时需要同步对应文件。
 
 | 查找目标 | 入口 | 继续查 |
