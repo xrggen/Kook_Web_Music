@@ -75,6 +75,6 @@ sequenceDiagram
 
 入口 `client_edge/entrypoint.py`，网络层 `transport.py`，DPAPI 状态 `storage.py`，原生桥 `window.py`，成员通知 `member_watch.py`，界面在 `ui/`。与 Edge 共用原生窗口控件、进度时钟、频道菜单、收藏组件及数据模型，业务托管模块没有进入新产品依赖图。
 
-在兼容共享环境中运行 `pythonw -B -m client_edge.entrypoint`。本机打包用 `scripts/build-client-edge.ps1`，复用 `env/packages/kookmusic-v3-build-py313`，不下载依赖。临时构建在 `env/codex_temp-script/client-edge-20261210/`，交付在 `releases/`。资源采用精确允许清单，构建断言禁止引入 Edge、Cloud 服务端、KOOK SDK 与语音模块。
+在兼容共享环境中运行 `pythonw -B -m client_edge.entrypoint`。本机打包用 `scripts/build-client-edge.ps1`，复用 `env/packages/kookmusic-v3-build-py313`，不下载依赖。临时构建在 `env/codex_temp-script/` 下的任务专属目录，交付在 `releases/`。资源采用精确允许清单，构建断言禁止引入 Edge、Cloud 服务端、KOOK SDK 与语音模块。
 
 验证入口为 `python -B -m unittest client_edge.tests.test_transport client_edge.tests.test_product client_edge.tests.test_members desktop.tests.test_window_host`（测试前将 `KOOKMUSIC_QA_SCRATCH` 指向任务专属 env 临时目录）和 `node --test client_edge/tests/renderer.test.cjs`。另运行平台同步与秘密扫描。发布后必须完成[项目收尾与 env 历史清理](release-workflow.md)，仅处理本次可确认归属的非敏感临时项。
