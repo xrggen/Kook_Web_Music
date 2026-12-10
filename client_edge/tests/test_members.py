@@ -2,6 +2,7 @@ import asyncio
 import unittest
 from unittest.mock import Mock, patch, AsyncMock
 from client_edge.member_watch import MemberWatch
+from client_edge.transport import CLOUD_ORIGIN
 
 
 class MemberTests(unittest.IsolatedAsyncioTestCase):
@@ -31,7 +32,7 @@ class MemberTests(unittest.IsolatedAsyncioTestCase):
             def ws_connect(self,url,**kwargs):urls.append(url);return Socket()
         with patch('client_edge.member_watch.aiohttp.ClientSession',Session),patch('client_edge.member_watch.asyncio.sleep',new_callable=AsyncMock),patch('client_edge.member_watch.ssl.create_default_context'):
             await watch._watch('bot1','guild1','channel1','watch1')
-        self.assertEqual(urls,['wss://cloud.test:28443/client/v1/member-events'])
+        self.assertEqual(urls,['wss://'+CLOUD_ORIGIN.removeprefix('https://')+'/client/v1/member-events'])
         self.assertEqual(sent,[{'protocol':'kook-members-v1','type':'subscribe','ticket':'synthetic-one-use'}])
         self.assertFalse(watch.notify.called)
 

@@ -4,7 +4,7 @@ import json
 import ssl
 import threading
 import aiohttp
-from .transport import ID
+from .transport import CLOUD_ORIGIN, ID
 
 
 class MemberWatch:
@@ -57,7 +57,7 @@ class MemberWatch:
                 data=result['data']
                 if data.get('protocol')!='kook-members-v1' or data.get('path')!='/client/v1/member-events':
                     emit('error');return
-                url='wss://'+snapshot['origin'].removeprefix('https://')+data['path']
+                url='wss://'+CLOUD_ORIGIN.removeprefix('https://')+data['path']
                 timeout=aiohttp.ClientTimeout(total=None,sock_connect=5)
                 async with aiohttp.ClientSession(timeout=timeout,trust_env=False) as session:
                     async with session.ws_connect(url,ssl=ssl.create_default_context(),heartbeat=15,max_msg_size=4096) as ws:

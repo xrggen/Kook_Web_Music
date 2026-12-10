@@ -4,11 +4,11 @@ import json
 import re
 import threading
 import uuid
-from urllib.parse import urlsplit
 import requests
 from shared.relay_protocol import action_spec, validate_rpc_payload
 
-DEFAULT_ORIGIN = 'https://music.12306.gd.cn:28443'
+CLOUD_ORIGIN = 'https://music.12306.gd.cn:28443'
+CLOUD_AUTH_PROTOCOL = 'kook-wechat-v1'
 ID = re.compile(r'^[A-Za-z0-9_-]{1,128}$')
 ALLOWED = frozenset({'guild.list','channel.list','channel.active','channel.members','music.search',
     'playlist.current','playlist.add','playlist.import','playlist.clear','playlist.remove','playlist.promote',
@@ -23,15 +23,9 @@ ERRORS = {401: ('SESSION_EXPIRED','登录已失效，请重新登录'),403: ('FO
 
 
 def origin_url(value):
-    if not isinstance(value, str) or len(value)>512 or any(ord(c)<32 or c==' ' for c in value.strip()): raise ValueError('Cloud 地址无效')
-    parsed = urlsplit(value.strip())
-    if (parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password or
-            parsed.path not in ('','/') or parsed.query or parsed.fragment or '%' in parsed.netloc or '\\' in value):
-        raise ValueError('请输入完整 HTTPS Cloud 地址，不含路径或登录信息')
-    port = parsed.port
-    host = parsed.hostname.encode('idna').decode('ascii').lower()
-    if ':' in host: host = '['+host+']'
-    return 'https://'+host+(':'+str(port) if port and port!=443 else '')
+    """Only inspect the product binding of an old saved session, never choose a host."""
+    if value != CLOUD_ORIGIN: raise ValueError('客户端仅支持内置 Cloud 服务')
+    return CLOUD_ORIGIN
 
 
 def fail(code, error, status=0):
@@ -44,11 +38,14 @@ class CloudClient:
         self.lock = threading.RLock()
         self.auth_lock = threading.Lock()
         self.slots = threading.BoundedSemaphore(6)
-        self.origin = DEFAULT_ORIGIN
         self.cookies = {}
         self.user = None
         self.remember = False
         self.revision = 0
+
+    @property
+    def origin(self):
+        return CLOUD_ORIGIN
 
     def snapshot(self):
         with self.lock:
@@ -61,10 +58,10 @@ class CloudClient:
             self.vault.clear()
 
     def _http(self, method, path, *, body=None, query=None, headers=None, timeout=25,
-              snapshot=None, origin=None, cookies=None):
+              snapshot=None, cookies=None):
         with self.lock:
             version = self.revision if snapshot is None else snapshot
-            site, jar = origin or self.origin, dict(self.cookies if cookies is None else cookies)
+            site, jar = CLOUD_ORIGIN, dict(self.cookies if cookies is None else cookies)
         if not self.slots.acquire(timeout=1): return fail('BUSY','正在处理其他请求，请稍后再试'), {}, version
         try:
             with self.factory() as session:
@@ -78,9 +75,9 @@ class CloudClient:
                     for chunk in response.iter_content(65536):
                         raw.extend(chunk)
                         if len(raw)>4*1024*1024: raise ValueError('Oversized response')
-                    if response.is_redirect: return fail('PROTOCOL_ERROR','Cloud 返回了重定向，请检查地址'), {}, version
+                    if response.is_redirect: return fail('PROTOCOL_ERROR','Cloud 返回了重定向，请联系管理员检查服务配置'), {}, version
                     try: data = json.loads(raw)
-                    except (ValueError,UnicodeError): return fail('PROTOCOL_ERROR','Cloud 响应格式不兼容，请检查地址和服务版本'), {}, version
+                    except (ValueError,UnicodeError): return fail('PROTOCOL_ERROR','Cloud 响应格式不兼容，请联系管理员检查服务版本'), {}, version
                     if not isinstance(data,dict): raise ValueError('Invalid response')
                     if not response.ok or data.get('success') is False:
                         code,message = ERRORS.get(response.status_code,('REQUEST_FAILED','操作未完成，请检查输入后重试'))
@@ -90,11 +87,11 @@ class CloudClient:
                     received = {k:v for k,v in session.cookies.get_dict().items() if k in {'kook_session','kook_csrf'}}
                     return {'ok':True,'data':data}, received, version
         except requests.exceptions.SSLError:
-            return fail('TLS_ERROR','Cloud 证书校验失败，请检查地址或联系管理员'), {}, version
+            return fail('TLS_ERROR','Cloud 证书校验失败，请联系管理员'), {}, version
         except requests.Timeout:
             return fail('TIMEOUT','请求超时；写操作可能已执行，请刷新状态确认后再操作'), {}, version
         except (requests.RequestException,ValueError,TypeError,RecursionError):
-            return fail('CLOUD_UNREACHABLE','无法连接 Cloud，请检查网络和 HTTPS 地址'), {}, version
+            return fail('CLOUD_UNREACHABLE','无法连接 Cloud，请检查网络或稍后重试'), {}, version
         finally: self.slots.release()
 
     def _call(self, method,path,**kwargs):
@@ -106,9 +103,9 @@ class CloudClient:
         return result
 
     def login(self, payload):
-        if not isinstance(payload,dict): return fail('BAD_REQUEST','登录参数无效')
+        if not isinstance(payload,dict) or set(payload)-{'username','password','remember'}:
+            return fail('BAD_REQUEST','登录参数无效，客户端使用内置 Cloud 与账号认证')
         try:
-            site = origin_url(payload.get('origin',''))
             username,password = payload.get('username'),payload.get('password')
             if not isinstance(username,str) or not 1<=len(username)<=128 or not isinstance(password,str) or not 1<=len(password)<=1024:
                 raise ValueError('请填写账号与密码')
@@ -116,19 +113,19 @@ class CloudClient:
         except ValueError as exc: return fail('BAD_REQUEST',str(exc))
         with self.auth_lock:
             self.clear()
-            with self.lock: self.origin=site; revision=self.revision
-            result,jar,_ = self._http('POST','/login',body={'username':username,'password':password},origin=site,cookies={})
+            with self.lock: revision=self.revision
+            result,jar,_ = self._http('POST','/login',body={'username':username,'password':password},cookies={})
             if not result['ok']:
                 if result.get('status') in (400,401,403): return fail('LOGIN_FAILED','账号或密码错误，或账号已停用',result['status'])
                 return result
             data=result['data']; user=data.get('user')
-            if not isinstance(user,dict) or not user.get('id') or not jar.get('kook_session') or not jar.get('kook_csrf'):
+            if data.get('clientProtocol')!=CLOUD_AUTH_PROTOCOL or not isinstance(user,dict) or not user.get('id') or not jar.get('kook_session') or not jar.get('kook_csrf'):
                 return fail('PROTOCOL_ERROR','Cloud 登录协议不兼容')
             with self.lock:
                 if self.revision!=revision: return fail('STALE_SESSION','登录已取消')
                 self.cookies=jar; self.user=self._user(user); self.remember=payload.get('remember',False)
                 if self.remember:
-                    try: self.vault.save(site,jar)
+                    try: self.vault.save(CLOUD_ORIGIN,jar)
                     except (OSError,ValueError):
                         self.remember=False
                         return {'ok':True,'data':{**self.snapshot(),'notice':'登录成功，但无法保存登录状态'}}
@@ -145,7 +142,7 @@ class CloudClient:
             try:
                 site=origin_url(saved['origin']); jar=saved['cookies']
                 if not isinstance(jar,dict) or set(jar)!={'kook_session','kook_csrf'} or not all(isinstance(v,str) and 0<len(v)<4096 for v in jar.values()): raise ValueError()
-                with self.lock: self.origin=site; self.cookies=jar; self.remember=True
+                with self.lock: self.cookies=jar; self.remember=True
                 result=self.session()
                 if not result['ok'] and result.get('status')!=401:
                     return {**result,'data':self.snapshot()}
@@ -176,7 +173,8 @@ class CloudClient:
             with self.lock:
                 if revision!=self.revision:return fail('STALE_SESSION','账号已变化')
                 if result['ok']:
-                    if not jar.get('kook_session'): return fail('PROTOCOL_ERROR','密码修改响应不兼容')
+                    if result['data'].get('clientProtocol')!=CLOUD_AUTH_PROTOCOL or not jar.get('kook_session'):
+                        return fail('PROTOCOL_ERROR','密码修改响应不兼容')
                     self.cookies=jar; self.user=self._user(result['data'].get('user',{}));self.revision+=1
                     if self.remember:
                         try:self.vault.save(self.origin,jar)

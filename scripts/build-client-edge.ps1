@@ -1,11 +1,11 @@
-param([string]$OutputName='KookMusicClientEdge-0.1.0-alpha.2')
+param([string]$OutputName='KookMusicClientEdge-0.1.0-alpha.3')
 # Required closeout: docs/release-workflow.md -> env/configs/workflows/post-release-env-cleanup.md.
 $ErrorActionPreference='Stop'
 if ($OutputName -notmatch '^[A-Za-z0-9_.-]+$') { throw 'Invalid output name' }
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $shared=(Resolve-Path (Join-Path (Split-Path (Split-Path $repo -Parent) -Parent) 'env')).Path
 $dependencies=Join-Path $shared 'packages\kookmusic-v3-build-py313'
-$scratch=Join-Path $shared ('codex_temp-script\client-edge-20261210\build-'+$OutputName)
+$scratch=Join-Path $shared ('codex_temp-script\client-edge-fixed-cloud-20261210\build-'+$OutputName)
 $release=Join-Path $repo ('releases\'+$OutputName)
 $archive=$release+'.zip'
 if ((Test-Path -LiteralPath $release) -or (Test-Path -LiteralPath $archive)) { throw 'Destination already exists' }
@@ -28,11 +28,11 @@ try {
     & $python -B (Join-Path $repo 'scripts\check_client_edge_bundle.py') (Join-Path $release 'KookMusicClientEdge')
     if ($LASTEXITCODE -ne 0) { throw 'Bundle verification failed' }
     $readme=@'
-gen Music - Windows Cloud Client 0.1.0 alpha 2
+gen Music - Windows Cloud Client 0.1.0 alpha 3
 
 解压后运行 KookMusicClientEdge\KookMusicClientEdge.exe。
 需要 Windows 10/11 x64 及 Microsoft Edge WebView2 Runtime。
-填写 Cloud HTTPS 地址、Cloud 用户名和密码，选择授权机器人、服务器与 KOOK 语音频道。
+Cloud 服务及账号认证已内置；填写 Cloud 用户名和密码，选择授权机器人、服务器与 KOOK 语音频道。
 本程序仅发送云端控制命令，不托管 Bot，不播放本地音频，不启动 Node/FFmpeg/API 服务。
 保持登录使用当前 Windows 用户的 DPAPI，不保存密码。
 默认数据目录：%LOCALAPPDATA%\genMusic\client-edge；与 Edge 分开。

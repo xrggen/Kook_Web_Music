@@ -103,3 +103,10 @@ test('logout only revokes account and does not stop or clear remote playback',as
 test('forced password change blocks Bot API loading until complete',async()=>{
   const p=await renderer({mustChange:true});assert.equal(p.el('password-change').open,true);assert.ok(!p.calls.some(r=>r.action==='bots.list'));
 });
+test('login sends only account credentials and cannot choose a Cloud target',async()=>{
+  const p=await renderer();p.el('username').value='Synthetic user';p.el('password').value='synthetic-password';
+  await p.el('login-form').fire('submit');
+  const call=p.calls.find(r=>r.action==='auth.login');
+  assert.deepEqual(Object.keys(call.payload).sort(),['password','remember','username']);
+  assert.equal(call.payload.username,'Synthetic user');assert.equal(p.el('password').value,'');
+});

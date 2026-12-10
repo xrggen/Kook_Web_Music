@@ -15,6 +15,8 @@ class ProductTests(unittest.TestCase):
         self.assertNotIn('/*CLIENT_',html)
         self.assertIn("connect-src 'none'",html)
         self.assertIn('id="login-form"',html)
+        self.assertNotIn('id="origin"',html)
+        self.assertNotIn('Cloud HTTPS 地址',html)
         self.assertNotIn('id="local-context"',html)
         self.assertNotIn('Bot Token',html)
         self.assertNotIn('配对码',html)

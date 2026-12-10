@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock
 import requests
-from client_edge.transport import CloudClient, origin_url
+from client_edge.transport import CLOUD_AUTH_PROTOCOL, CLOUD_ORIGIN, CloudClient, origin_url
 
 
 class Jar:
@@ -40,14 +40,14 @@ class CloudTests(unittest.TestCase):
     def setUp(self):
         self.vault=Mock();self.vault.load.return_value=None
         self.wire=Wire();self.client=CloudClient(self.vault,self.wire.factory)
-        self.client.origin='https://cloud.test:28443';self.client.cookies={'kook_session':'synthetic-session','kook_csrf':'synthetic-csrf'}
+        self.client.cookies={'kook_session':'synthetic-session','kook_csrf':'synthetic-csrf'}
         self.client.user={'id':1,'username':'synthetic','role':'user'}
 
     def test_origin_boundary(self):
-        self.assertEqual(origin_url('https://CLOUD.test:443/'),'https://cloud.test')
+        self.assertEqual(origin_url(CLOUD_ORIGIN),CLOUD_ORIGIN)
         # Synthetic userinfo is constructed to avoid resembling a shipped credential.
         userinfo='https://'+'test-user'+':'+ 'test-pass'+'@'+'cloud.test'
-        for bad in ['http://cloud.test',userinfo,'https://cloud.test/a','https://cloud.test?q=x','file:///x','https://cloud.test/#x','https://cloud.test\\evil']:
+        for bad in ['https://cloud.test',CLOUD_ORIGIN+'/',CLOUD_ORIGIN+':443','http://cloud.test',userinfo,'https://cloud.test/a','https://cloud.test?q=x','file:///x','https://cloud.test/#x','https://cloud.test\\evil']:
             with self.subTest(bad=bad),self.assertRaises(ValueError):origin_url(bad)
 
     def test_fixed_actions_explicit_bot_no_hosting(self):
@@ -55,7 +55,7 @@ class CloudTests(unittest.TestCase):
             self.assertEqual(self.client.invoke(forbidden,{'bot_id':'bot-1'})['code'],'UNKNOWN_ACTION')
         self.assertFalse(self.wire.calls)
         result=self.client.invoke('channel.list',{'bot_id':'bot-1','query':{'guild_id':'123'}})
-        self.assertTrue(result['ok']);self.assertEqual(self.wire.calls[-1][1],'https://cloud.test:28443/api/bots/bot-1/channels')
+        self.assertTrue(result['ok']);self.assertEqual(self.wire.calls[-1][1],CLOUD_ORIGIN+'/api/bots/bot-1/channels')
         self.assertEqual(self.client.invoke('music.search',{'bot_id':'../x'})['code'],'BAD_TARGET')
 
     def test_writes_have_csrf_fencing_and_unique_operation(self):
@@ -77,7 +77,7 @@ class CloudTests(unittest.TestCase):
 
     def test_logout_revokes_and_forgets_without_audio_command(self):
         result=self.client.logout();self.assertTrue(result['ok']);self.assertTrue(result['data']['revoked'])
-        self.assertEqual([r[1].split(':28443')[-1] for r in self.wire.calls],['/logout'])
+        self.assertEqual([r[1].removeprefix(CLOUD_ORIGIN) for r in self.wire.calls],['/logout'])
         self.assertFalse(self.client.cookies);self.vault.clear.assert_called()
 
     def test_expiration_clears_session_but_permission_failure_does_not(self):
@@ -85,10 +85,37 @@ class CloudTests(unittest.TestCase):
         result=self.client.invoke('bots.list');self.assertEqual(result['code'],'SESSION_EXPIRED');self.assertIsNone(self.client.user)
 
     def test_login_private_cookie_and_no_password_persistence(self):
-        self.wire.handler=lambda *_:Response({'success':True,'user':{'id':2,'username':'test','role':'user','must_change_password':False},'csrfToken':'synthetic-csrf'})
-        result=self.client.login({'origin':'https://cloud.test','username':'test','password':'synthetic-password','remember':True})
+        self.wire.handler=lambda *_:Response({'success':True,'clientProtocol':CLOUD_AUTH_PROTOCOL,'user':{'id':2,'username':'test','role':'user','must_change_password':False},'csrfToken':'synthetic-csrf'})
+        result=self.client.login({'username':'test','password':'synthetic-password','remember':True})
         self.assertTrue(result['ok']);self.assertNotIn('synthetic-session',str(result));self.assertNotIn('synthetic-csrf',str(result))
         self.vault.save.assert_called_once();self.assertNotIn('synthetic-password',str(self.vault.save.call_args))
+        self.assertEqual(self.wire.calls[0][1],CLOUD_ORIGIN+'/login')
+
+    def test_login_cannot_supply_origin_or_auth_provider(self):
+        for extra in [{'origin':CLOUD_ORIGIN},{'origin':'https://cloud.test'},{'provider':'other'}]:
+            result=self.client.login({'username':'test','password':'synthetic-password',**extra})
+            self.assertEqual(result['code'],'BAD_REQUEST')
+        self.assertFalse(self.wire.calls)
+        with self.assertRaises(AttributeError):self.client.origin='https://cloud.test'
+
+    def test_saved_foreign_origin_never_receives_credentials(self):
+        self.vault.load.return_value={'origin':'https://cloud.test','cookies':{'kook_session':'synthetic','kook_csrf':'synthetic'}}
+        result=self.client.restore()
+        self.assertTrue(result['ok']);self.assertIsNone(result['data']['user']);self.assertFalse(self.wire.calls)
+        self.assertEqual(result['data']['origin'],CLOUD_ORIGIN);self.vault.clear.assert_called_once()
+
+    def test_saved_builtin_session_still_restores(self):
+        self.vault.load.return_value={'origin':CLOUD_ORIGIN,'cookies':{'kook_session':'synthetic','kook_csrf':'synthetic'}}
+        self.wire.handler=lambda *_:Response({'success':True,'user':{'id':2,'username':'test','role':'user','must_change_password':False}})
+        result=self.client.restore()
+        self.assertEqual(result['data']['user']['id'],2)
+        self.assertEqual(self.wire.calls[0][1],CLOUD_ORIGIN+'/api/auth/session')
+
+    def test_login_rejects_incompatible_authentication_protocol(self):
+        self.wire.handler=lambda *_:Response({'success':True,'clientProtocol':'other','user':{'id':2}})
+        result=self.client.login({'username':'test','password':'synthetic-password'})
+        self.assertEqual(result['code'],'PROTOCOL_ERROR');self.assertIsNone(self.client.user)
+        self.vault.save.assert_not_called()
 
     def test_late_response_rejected_after_account_change(self):
         def handler(*_):
