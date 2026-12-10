@@ -8,6 +8,7 @@ on:
       - 'cloud/**'
       - 'edge/**'
       - 'shared/**'
+      - 'desktop/**'
       - 'wechat-miniapp/**'
       - 'wechat-tests/**'
       - 'scripts/check_platform_sync.py'
@@ -20,6 +21,7 @@ on:
       - 'cloud/**'
       - 'edge/**'
       - 'shared/**'
+      - 'desktop/**'
       - 'wechat-miniapp/**'
       - 'wechat-tests/**'
       - 'scripts/check_platform_sync.py'
@@ -39,6 +41,8 @@ jobs:
         run: python scripts/check_platform_sync.py
       - name: Compile Python sources
         run: python -m compileall -q windows Ubuntu cloud edge shared scripts
+      - name: Verify desktop layout and native resize contract
+        run: python -m unittest desktop.tests.test_window_layout desktop.tests.test_window_host
 
   wechat-tests:
     runs-on: ubuntu-latest

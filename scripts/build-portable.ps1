@@ -1,5 +1,5 @@
 param(
-    [string]$OutputName = "KookMusicV3-portable-alpha1.14"
+    [string]$OutputName = "KookMusicV3-portable-alpha1.16"
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,7 +10,7 @@ $buildDependencyRoot = Join-Path $sharedEnv "packages\kookmusic-v3-build-py313"
 $mediaManifest = Get-Content -LiteralPath (Join-Path $repo 'desktop\ffmpeg-runtime.json') -Raw | ConvertFrom-Json
 $mediaRoot = Join-Path $sharedEnv ("components\ffmpeg\" + $mediaManifest.component_folder)
 if (-not (Test-Path -LiteralPath $mediaRoot -PathType Container)) { throw 'Approved shared FFmpeg component is missing' }
-$workRoot = Join-Path $sharedEnv "codex_temp-script\kookmusic-v3-portable-alpha114-20261208"
+$workRoot = Join-Path $sharedEnv "codex_temp-script\kookmusic-ui-fit-20261210\edge-build"
 $workPath = Join-Path $workRoot "pyinstaller-work"
 $tempPath = Join-Path $workRoot "tmp"
 $pyinstallerCache = Join-Path $sharedEnv "cache\pyinstaller\kookmusic-v3"
